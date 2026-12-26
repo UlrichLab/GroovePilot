@@ -58,9 +58,19 @@ class Ops(unittest.TestCase):
         self.assertEqual((len(self.song.tracks), self.spans(6)[-1][1]), (n, 32))
         self.assertFalse(self.run_({"op": "load_sound", "tracks": ["6"], "name": "xylo"})["ok"])
 
+    def test_chains(self):
+        fx = {"op": "load_rack", "path": "Presets/Audio Effects/Audio Effect Rack/PlugShelf/Groove Probe.adg", "name": "Groove Probe", "plugins": "Pro-Q 4 > Pro-C 2"}
+        synth = {"op": "load_rack", "path": "Presets/Instruments/Instrument Rack/PlugShelf Instruments/Groove Synth.adg", "name": "Groove Synth", "instrument": True}
+        n = len(self.song.tracks[5].devices)
+        self.assertIn("Pro-Q 4 > Pro-C 2", self.ok(dict(fx, tracks=["5"], skipped=["Serum 2"]))["done"][0])
+        self.assertEqual(len(self.song.tracks[5].devices), n + 1); self.assertIn("Groove Probe", [d.name for d in self.song.tracks[5].devices])
+        self.assertFalse(self.run_(dict(fx, tracks=["5", "6"]))["ok"])
+        self.assertIn("MIDI-Spur", self.run_(dict(synth, tracks=["5"]))["error"])
+
     def test_scenes(self):
         self.ok({"op": "fire_scene", "scene": "Strophe"}); self.assertTrue(self.song.scenes[1].fired)
         self.ok({"op": "create_scene", "name": "Drop", "scene": 2}); self.assertEqual(self.song.scenes[2].name, "Drop")
+        self.assertEqual(self.run_({"op": "delete_scene", "name": "Drop"})["error"], self.run_({"op": "delete_scene", "scene": "Drop"})["error"])
         r = self.run_({"op": "delete_scene", "scene": "Drop"}); self.assertTrue(r["needs_confirmation"]); self.assertEqual(len(self.song.scenes), 5)
         self.ok({"op": "delete_scene", "scene": "Drop"}, confirmed=r["error"]); self.assertEqual(len(self.song.scenes), 4)
         self.ok({"op": "record_clip", "tracks": ["4"], "bars": 4}); self.assertEqual(self.song.tracks[4].clip_slots[0].recorded, 16)

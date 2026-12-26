@@ -82,4 +82,13 @@ final class KnowledgeTests: XCTestCase {
                        "Loop bars 5 to 8": "loop", "Go to bar nine": "goto", "Turn the loop off": "loop false", "Go to the next marker": "next_marker", "Undo that": "undo", "Set the time signature to 3/4": "signature", "All solos off": "unsolo",
                        "Make the vocals warmer": "-", "Turn the bass down": "-"] { XCTAssertEqual(op(t), w, t) }
     }
+
+    func testEqualizerMoves() {
+        let p = { (n: String, v: String) -> JSON in ["op": "param", "tracks": ["3"], "device": "EQ Eight", "param": n, "value": v] }
+        let m = Ears.moves([p("3 Filter On A", "On"), p("3 Filter Type A", "Bell"), p("3 Frequency A", "1,2 kHz"), p("3 Gain A", "-2.5 dB"), p("3 Resonance A", "1.4"), p("1 Filter Type A", "Low Cut 48dB"), p("1 Frequency A", "90 Hz"), p("4 Gain A", "2 dB"),
+                            ["op": "param", "tracks": ["5"], "device": "EQ Eight", "param": "2 Gain A", "value": "3 dB"]], track: "3")
+        XCTAssertEqual(m.count, 2)
+        XCTAssertEqual(m[0]["kind"] as? String, "lowcut"); XCTAssertEqual(m[0]["hz"] as? Double, 90)
+        XCTAssertEqual(m[1]["hz"] as? Double, 1200); XCTAssertEqual(m[1]["gain"] as? Double, -2.5); XCTAssertEqual(m[1]["q"] as? Double, 1.4)
+    }
 }

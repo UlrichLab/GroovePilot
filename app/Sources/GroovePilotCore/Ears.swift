@@ -50,6 +50,47 @@ enum Ears {
         throw BridgeError(L("PlugShelf ist mit der Messung nicht fertig geworden.", "PlugShelf did not finish measuring."))
     }
 
+    // MARK: PlugShelf's Live Analyzer and Freq Charts (from the version after 0.14.0 on; an older one just shows nothing)
+
+    /// Lets the analyzer show one track alone, "" the master, nil: as before. Nil when it can't; false: PlugShelf has no ear of its own on that track.
+    @discardableResult
+    static func show(_ track: String?, front: Bool = false, clear: Bool = false) -> Bool? {
+        var b: JSON = ["alone": track ?? NSNull()]
+        if front { b["front"] = true }
+        if clear { b["clear"] = true }
+        return (try? call("/api/analyzer", post: b))?["found"] as? Bool
+    }
+    /// What the analyzer has measured since the last clear.
+    static func values(_ track: String) -> JSON? { (try? call("/api/analyzer", post: ["values": track]))?["values"] as? JSON }
+
+    /// The measured curve in Freq Charts, with what the EQ in `moves` would make of it.
+    @discardableResult
+    static func chart(_ r: JSON, name: String, what: String, moves: [JSON]) -> Bool {
+        let now = list(r, "average"); guard now.count == 120 else { return false }
+        return (try? call("/api/freq", post: ["name": name, "what": what, "now": now.map { $0.isFinite ? $0 : -160 }, "moves": moves]))?["ok"] as? Bool == true
+    }
+    /// The bands of an EQ Eight that `actions` set on the track with this id.
+    static func moves(_ actions: [JSON], track id: String) -> [JSON] {
+        func number(_ s: String) -> Double? {
+            guard let r = s.range(of: #"[-−+]?\d+([.,]\d+)?"#, options: .regularExpression), let v = Double(s[r].replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-")) else { return nil }
+            return s.range(of: #"\d\s*k"#, options: [.regularExpression, .caseInsensitive]) != nil ? v * 1000 : v
+        }
+        var bands: [Int: JSON] = [:]
+        for a in actions where a["op"] as? String == "param" && (a["tracks"] as? [Any] ?? []).contains(where: { "\($0)" == id }) && (a["device"] as? String ?? "").hasPrefix("EQ Eight") {
+            guard let p = a["param"] as? String, let n = p.first.flatMap({ Int(String($0)) }) else { continue }
+            let v = (a["value"] as? String) ?? (a["value"] as? NSNumber)?.stringValue ?? "", t = v.lowercased()
+            if p.contains("Frequency") { bands[n, default: [:]]["hz"] = number(v) }
+            if p.contains("Gain") { bands[n, default: [:]]["gain"] = number(v) }
+            if p.contains("Resonance") { bands[n, default: [:]]["q"] = number(v) }
+            if p.contains("Filter Type") {
+                bands[n, default: [:]]["kind"] = t.contains("low cut") || t.contains("high-pass") ? "lowcut" : t.contains("high cut") || t.contains("low-pass") ? "highcut" : t.contains("low shelf") ? "lowshelf" : t.contains("high shelf") ? "highshelf" : "bell"
+                if t.contains("48") { bands[n]?["steep"] = 8 }
+            }
+        }
+        return bands.sorted { $0.key < $1.key }.map(\.value).filter { b in b["hz"] != nil && ((b["kind"] as? String)?.hasSuffix("cut") == true || (b["gain"] as? Double ?? 0) != 0) }.map { b in
+            var b = b; if b["gain"] == nil { b["gain"] = 0 }; return b }
+    }
+
     static func message(_ m: String) -> String {
         if m.hasPrefix("Too short") { return L("Das war zu kurz oder zu leise zum Messen.", "That was too short or too quiet to measure.") }
         if m.contains("Live is not running") { return L("PlugShelf sieht noch keinen Ton von Live. Drück in Live einmal kurz Play und versuch es dann noch einmal.", "PlugShelf sees no sound from Live yet. Press play in Live once and try again.") }

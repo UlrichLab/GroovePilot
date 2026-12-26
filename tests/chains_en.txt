@@ -1,0 +1,4 @@
+Load a warm vocal chain on the lead vocal => chain “ && loaded && !Shall I
+Which chains are there for a techno kick? => 1.  && Kick
+What is the chain Clean Pop Vocal for? => Clean Pop Vocal
+Put a loud but clean mastering chain on the master => chain “ && loaded

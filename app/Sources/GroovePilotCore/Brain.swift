@@ -10,7 +10,7 @@ public enum Brain {
                       "double_loop", "groove", "groove_amount", "set_marker", "rename_marker", "delete_marker", "next_marker", "prev_marker",
                       "punch", "overdub", "capture", "record_quantize", "monitor", "channel", "add_take_lane", "split_clip", "clear_range", "automate", "sidechain",
                       "write_notes", "edit_notes", "levels", "browse", "load_sound", "preview", "fire_scene", "create_scene", "duplicate_scene", "delete_scene", "edit_scene",
-                      "fire_clip", "stop_clips", "record_clip", "to_arrangement", "back_to_arrangement", "signature", "scale", "edit_chain", "add_chain", "rack", "hear"]
+                      "fire_clip", "stop_clips", "record_clip", "to_arrangement", "back_to_arrangement", "signature", "scale", "edit_chain", "add_chain", "rack", "hear", "find_chain", "load_chain", "show_spectrum"]
 
     static var schema: String {
         let s: JSON = ["type": "string"], n: JSON = ["type": "number"], b: JSON = ["type": "boolean"]
@@ -85,11 +85,18 @@ public enum Brain {
     "klingt der Bass matschig", "was fehlt meinem Mix", "wie laut in LUFS", "ist das mono-tauglich", "vergleich nochmal". mode "whole" plays the entire arrangement (for "den ganzen Song"); otherwise bar and bars (default: 16 bars from where the song stands; for "den Song" or "den Mix" without a place leave bar out). \
     For a named section use its locator's bar and length. tracks = only these, heard solo. A setup question about Live in general is not hear, and neither is making a track audible to the user ("mach ihn mir hörbar", "let me hear the bus"): that is monitor or route.
     When <heard> is there, those are the measurements of what was just or earlier heard (newest last). If the request was to listen, they are the answer: do not use hear again unless something may have changed since. Judge from the numbers in everyday words, say the one or two most important things first with their numbers, \
-    say honestly what is fine, and offer concrete steps for them: actions with suggest true, choosing the track that most likely causes it and naming that this is a guess when only the whole mix was heard. Measurements show loudness, balance, resonances and stereo; they do not tell taste, arrangement or whether a vocal moves people. \
+    say honestly what is fine, and offer concrete steps for them (a fitting chain named there may be one, but prefer a small move for a small problem): actions with suggest true, choosing the track that most likely causes it and naming that this is a guess when only the whole mix was heard. Measurements show loudness, balance, resonances and stereo; they do not tell taste, arrangement or whether a vocal moves people. \
     Loudness goals are the user's choice; clubs and streaming differ, never call a song too quiet just for its LUFS. With two measurements compare them and say what changed.
     browse: searches the user's sounds and only lists them. name = one to three English search words as sounds are named ("warm pad", "808 kick", "pluck"), kind_of_sound preset, kit or sample. \
     load_sound: loads the best hit on one track: name and kind_of_sound; or number = hit from the last list; or mode next / prev ("nächstes Preset"). pad = drum pad ("C1", "snare") for one sound in a Drum Rack. A sample on an audio track lands at at_bar or in scene, on a midi track it becomes a Simpler. \
     Presets and kits need a midi track; if the user names none that fits, create one first and load on "N0". A whole Live device or plug-in by name is insert_device. preview: name and kind_of_sound, or number; on false stops it.
+    show_spectrum: only shows the live spectrum of one track (tracks) or of the master (no tracks) in PlugShelf's analyzer while Live plays, on false goes back to all: "zeig mir das Spektrum vom Bass", "nur die Kick im Analyzer". It gives you no numbers; whenever the user wants a judgement use hear, which shows the track there as well. \
+    When you suggest an EQ after hear, set it with param on EQ Eight: PlugShelf then draws the measured curve and yours over it.
+    find_chain / load_chain: PlugShelf, the user's own chain collection, holds over 800 ready effect and instrument chains, each with a purpose, built from the plug-ins the user has. "Chain" (also misheard as "Train", "Kette"), "Vocal Chain", "Mastering-Kette", "fertige Kette" mean these, \
+    unless the user talks about a chain inside a rack of the set (edit_chain, add_chain). find_chain: only searches, as the only action: name = what the user wants it for, in their words with instrument, style and character ("warm lead vocal with tape", "Techno Kick"); use it for "welche Chains gibt es für ...", "was für eine Chain passt". \
+    load_chain: puts a whole chain on one track as a rack: tracks = one id, name = exact chain name or the same kind of description, or number = entry of the last list in <chains>. "Lade eine warme Vocal-Chain auf Lead" is load_chain at once, without asking and without find_chain; without a track use the selected one. \
+    overwrite true only if the user says the instrument there may be replaced. A chain that brings its own instrument needs a MIDI track; create one first if the user wants a new sound. A single plug-in or device by name is always insert_device, never a chain.
+    When <chains> is there, those are real entries with purpose and plug-ins. Name chains only from <chains>, <heard> or earlier messages, exactly as written, never invent one. Say in the user's language what the best one or two are for and why they fit; do not list them all, the app shows the list. If one fits well and a track is clear, propose load_chain with suggest true.
     Session view: scene = number or name of a scene. fire_scene; create_scene: name, scene = after which one; duplicate_scene; delete_scene; edit_scene: name, color, number = tempo, value = time signature. fire_clip: tracks and scene or clip. stop_clips: tracks, or all without. \
     record_clip: tracks, optional scene, bars = fixed length; starts recording at once, same rule as record. to_arrangement: copies a scene's clips to at_bar (default: end of song), optional tracks. back_to_arrangement: when tracks still play session clips.
     signature: value "3/4" for the song. scale: name "A minor", or on false. German "H" = B, "B" = Bb, "Moll" = minor, "Dur" = major; always write English names.
@@ -130,7 +137,7 @@ public enum Brain {
         return o
     }
 
-    public static func interpret(_ text: String, state: JSON, plugins: [String], history: [String], knowledge: String? = nil, heard: String? = nil, devices: String = "",
+    public static func interpret(_ text: String, state: JSON, plugins: [String], history: [String], knowledge: String? = nil, heard: String? = nil, chains: String? = nil, devices: String = "",
                                  failure: String? = nil, thorough: Bool = false) throws -> Reply {
         guard let setup, let tool = setup["tool"] as? String else {
             throw BridgeError(L("Für freie Sätze fehlt noch das KI-Programm. Trag es in „assistant.json“ ein, wie in der README beschrieben. Einfache Befehle gehen auch ohne.",
@@ -141,6 +148,7 @@ public enum Brain {
         if !history.isEmpty { prompt += "<earlier>\n\(history.suffix(6).joined(separator: "\n"))\n</earlier>\n" }
         if !devices.isEmpty { prompt += "<devices>\n\(devices)\n</devices>\n" }
         if let heard { prompt += "<heard>\n\(heard)\n</heard>\n" }
+        if let chains { prompt += "<chains>\n\(chains)\n</chains>\n" }
         if let knowledge { prompt += "<knowledge>\n\(knowledge)\n</knowledge>\n" }
         prompt += "<request>\(text)</request>"
         if let failure { prompt += "\n<previous_attempt>\(failure)</previous_attempt>\nThe set above is the state after that attempt. Return only the actions still needed, corrected." }

@@ -320,4 +320,14 @@ TEXT = {
     "Wert außerhalb des Bereichs %s bis %s": "The value is outside the range %s to %s",
     "%s fehlt": "%s is missing",
     "%s '%s' ist mehrdeutig: %s": "%s '%s' is ambiguous: %s",
+    # chains from PlugShelf
+    "Eine Chain lade ich immer auf eine Spur": "I always load a chain on one track",
+    "Der Name der Chain fehlt": "The name of the chain is missing",
+    "„%s“ bringt ein eigenes Instrument mit und braucht eine MIDI-Spur, %s ist keine": "“%s” brings its own instrument and needs a MIDI track, %s is not one",
+    "„%s“ bringt ein eigenes Instrument mit, auf %s liegt aber schon %s. Nenn mir eine leere MIDI-Spur oder sag, dass ich es ersetzen soll": "“%s” brings its own instrument, but %s already has %s. Name an empty MIDI track or tell me to replace it",
+    "„%s“ besteht nur aus Effekten, und auf %s liegt noch kein Instrument": "“%s” is made of effects only, and %s has no instrument yet",
+    "Live zeigt „%s“ noch nicht im Browser. Versuch es gleich noch einmal": "Live does not show “%s” in its browser yet. Try again in a moment",
+    "Das Drum Rack „%s“ für diese Chain finde ich in deinem Browser nicht": "I can't find the Drum Rack “%s” for this chain in your browser",
+    "%s: Chain „%s“ geladen%s%s": "%s: chain “%s” loaded%s%s",
+    ". Nicht dabei: %s": ". Left out: %s",
 }

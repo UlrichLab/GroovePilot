@@ -4,6 +4,7 @@ import os
 import random
 import re
 import time
+import unicodedata
 from urllib.parse import unquote
 
 try:
@@ -664,6 +665,55 @@ class Music(object):
         more = len(self._hits) - self._at - 1
         return L("%s: %s geladen%s%s") % (t.name, title, L(" (ersetzt %s)") % gone[0] if gone else "", L(". Noch %d weitere Treffer, sag „nächstes“") % more if more > 0 else "")
 
+    def op_load_rack(self, a, ids):
+        """A rack file below the User Library, written a moment ago by PlugShelf, goes on one track."""
+        ts = self._targets(a, ids)
+        if len(ts) != 1:
+            raise OpError(L("Eine Chain lade ich immer auf eine Spur"))
+        t, s, b, title = ts[0], self.song, self._app.browser, a.get("name") or ""
+        parts = [unicodedata.normalize("NFC", x).lower() for x in str(a.get("path") or "").split("/") if x]
+        if not parts:
+            raise OpError(L("Der Name der Chain fehlt"))
+        old_one = next((d.name for d in t.devices if getattr(d, "type", 0) == 1), None)
+        if a.get("instrument") or a.get("core"):
+            if not t.has_midi_input:
+                raise OpError(L("„%s“ bringt ein eigenes Instrument mit und braucht eine MIDI-Spur, %s ist keine") % (title, t.name))
+            if old_one and not a.get("overwrite"):
+                raise OpError(L("„%s“ bringt ein eigenes Instrument mit, auf %s liegt aber schon %s. Nenn mir eine leere MIDI-Spur oder sag, dass ich es ersetzen soll") % (title, t.name, old_one))
+        elif t.has_midi_input and not old_one:
+            raise OpError(L("„%s“ besteht nur aus Effekten, und auf %s liegt noch kein Instrument") % (title, t.name))
+
+        def find():
+            item = b.user_library
+            for i, part in enumerate(parts):
+                names = (part, part.rsplit(".", 1)[0]) if i == len(parts) - 1 else (part,)
+                item = next((c for c in item.children if unicodedata.normalize("NFC", c.name).lower() in names), None)
+                if item is None:
+                    return None
+            return item if item.is_loadable else None
+        item = yield from self._wait(find, 20.0)  # Live needs a moment to notice a new file
+        if not item:
+            raise OpError(L("Live zeigt „%s“ noch nicht im Browser. Versuch es gleich noch einmal") % title)
+        kit = None
+        if a.get("core"):
+            kit = next((i for n, k, _, i in self._library if self._title(n).lower() == a["core"].lower() and k in ("kit", "preset")), None)
+            if kit is None:
+                raise OpError(L("Das Drum Rack „%s“ für diese Chain finde ich in deinem Browser nicht") % a["core"])
+        for x in (kit, item):
+            if x is None:
+                continue
+            s.view.selected_track = t
+            yield
+            old, count = ids_of(t.devices), len(s.tracks)
+            b.load_item(x)
+            ok = yield from self._wait(lambda: ids_of(t.devices) != old or len(s.tracks) != count, 40.0)
+            if len(s.tracks) != count:
+                raise OpError(L("%s passt nicht auf %s, Live hat dafür eine neue Spur angelegt. Mit Rückgängig ist sie wieder weg") % (title, t.name))
+            if not ok:
+                raise OpError(L("Live hat %s nicht auf %s geladen") % (title, t.name))
+        out = [str(x) for x in a.get("skipped") or []]
+        return L("%s: Chain „%s“ geladen%s%s") % (t.name, title, " (%s)" % a["plugins"] if a.get("plugins") else "", L(". Nicht dabei: %s") % ", ".join(out) if out else "")
+
     # ---- scenes, session clips, key and time signature ----------------------
     def _scene_index(self, name):
         scenes = list(self.song.scenes)
@@ -686,7 +736,7 @@ class Music(object):
         return [{"scene": i + 1, "name": s.clip.name, "playing": bool(s.clip.is_playing)} for i, s in enumerate(getattr(t, "clip_slots", ()) or ()) if s.has_clip][:40]
 
     def op_fire_scene(self, a, ids):
-        i = self._scene_index(a.get("scene"))
+        i = self._scene_index(a.get("name") if a.get("scene") is None else a["scene"])
         scene = self.song.scenes[i]
         if any(t.can_be_armed and t.arm and not t.clip_slots[i].has_clip for t in self.song.tracks) and not a.get("overwrite"):
             raise OpError(L("Auf einer scharfen Spur ist der Slot in dieser Szene leer, dort würde die Aufnahme starten. Schalt die Spur erst unscharf"))
@@ -708,7 +758,7 @@ class Music(object):
         return L("%s verdoppelt, die Kopie ist Szene %d") % (self._scene_text(i), i + 2)
 
     def op_delete_scene(self, a, ids):
-        i = self._scene_index(a.get("scene"))
+        i = self._scene_index(a.get("name") if a.get("scene") is None else a["scene"])
         if len(self.song.scenes) < 2:
             raise OpError(L("Die letzte Szene lässt sich nicht löschen"))
         text = self._scene_text(i)

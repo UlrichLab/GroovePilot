@@ -261,6 +261,8 @@ class Browser(object):
         self.sounds = group("Sounds", group("Pad", *[file(n + ".adg", "query:Sounds#Pad") for n in ("Warm Pad", "Warm Analog Pad", "Dark Pad")]), group("Bass", *[file(n + ".adg", "query:Sounds#Bass") for n in ("Deep Sub Bass", "Reese Bass", "808 Bass")]),
                             group("Synth Lead", file("Pluck Lead.adg", "query:Sounds#Lead"), file("Soft Pluck.adg", "query:Sounds#Lead")), group("Piano & Keys", file("Grand Piano.adg", "query:Sounds#Piano")))
         self.drums = group("Drums", file("909 Core Kit.adg", "query:Drums#909"), file("808 Core Kit.adg", "query:Drums#808"))
+        racks = lambda k, d, *n: group(k, group(d, *[file(x + ".adg", "query:UserLibrary#x") for x in n]))
+        self.user_library = group("User Library", group("Presets", group("Audio Effects", racks("Audio Effect Rack", "PlugShelf", "Groove Probe")), group("Instruments", racks("Instrument Rack", "PlugShelf Instruments", "Groove Synth"))))
         self.samples = group("Samples", *[file(n + ".wav", "query:Samples#x") for n in ("Kick 808", "Clap 808", "Snare Tight", "Shaker Loop 120", "Drum Loop 124", "Vinyl Noise", "Riser Long")])
     def load_item(self, item):
         t = self._song.view.selected_track; name = item.name.rsplit(".", 1)[0]

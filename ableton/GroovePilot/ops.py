@@ -190,7 +190,7 @@ class Engine(music.Music, Cut, Arrange):
             elif a.get("op") == "remove_device":
                 out.append(L("%s von %s entfernen") % (a.get("device"), self._names(self._targets(a, ids))))
             elif a.get("op") == "delete_scene":
-                out.append(L("%s löschen") % self._scene_text(self._scene_index(a.get("scene"))))
+                out.append(L("%s löschen") % self._scene_text(self._scene_index(a.get("name") if a.get("scene") is None else a["scene"])))
             elif a.get("op") == "clear_range":
                 out.append(self._range_text(a, ids))
             elif a.get("op") == "delete_clip":

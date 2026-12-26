@@ -1,0 +1,12 @@
+Lade eine warme Vocal-Chain auf Lead Vocal => Chain „ && geladen && !Soll ich
+Pack die Chain "Clean Pop Vocal" auf die Lead Vocals => Clean Pop Vocal && geladen
+Welche Chains gibt es für eine Techno-Kick? => 1.  && Kick && 2. 
+Such mir einen Train für breite Dub-Akkorde mit Echo => 1.  && 2. 
+Für was ist die Chain Clean Pop Vocal gut? => Clean Pop Vocal
+Setz Pro-Q 4 auf den Bass => Pro-Q 4 && !Chain
+Lad mir eine Mastering-Kette auf den Master, laut aber sauber => Chain „ && geladen
+Leg eine neue MIDI-Spur an und lade darauf eine Dub-Techno-Akkord-Chain mit Instrument => Chain „ && geladen
+Wo sitzt bei der Snare das Matschige und Topfige? => Hz
+Die Backing Vocals klingen dumpf, was empfiehlst du? => Soll ich
+Lade die Chain Xylophon Quatsch 9000 auf Bass => !geladen
+Mach den Bass 2 dB leiser => dB && !Chain

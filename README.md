@@ -34,7 +34,8 @@ something in Live works, or ask for advice on your sound.
 | **Recording** | Record, punch in and out, overdub, capture MIDI, monitoring, take lanes |
 | **Navigation** | Tempo, time signature, scale, loop, markers, metronome, undo and redo |
 | **Levels** | Plays a few bars and tells you the peaks and what is clipping |
-| **Listening** | Together with [PlugShelf](https://github.com/UlrichLab/PlugShelf): loudness in LUFS, true peak, tonal balance, stereo width and resonances, with suggestions |
+| **Listening** | Together with [PlugShelf](https://github.com/UlrichLab/PlugShelf): loudness in LUFS, true peak, tonal balance, stereo width and resonances, for the whole mix or a single track, with suggestions |
+| **Chains** | Search PlugShelf's more than 800 effect and instrument chains by what they are for, and load them as a rack on the track you name |
 | **Questions** | Built-in articles about Live, plus an explanation for the controls of Live's own devices |
 
 ## Things to say
@@ -49,6 +50,8 @@ something in Live works, or ask for advice on your sound.
 | Search for a warm pad sound | Such einen warmen Pad-Sound |
 | Is anything clipping? | Übersteuert etwas? |
 | Listen to the chorus and tell me what to improve | Hör dir den Refrain an und sag mir, was ich verbessern kann |
+| Load a warm vocal chain on Lead Vocal | Lade eine warme Vocal-Chain auf Lead Vocal |
+| Which chains are there for a techno kick? | Welche Chains gibt es für eine Techno-Kick? |
 | How does sidechain work on the Compressor? | Wie funktioniert Sidechain beim Compressor? |
 
 ## Requirements
@@ -57,7 +60,7 @@ something in Live works, or ask for advice on your sound.
 - Ableton Live 12 (developed and tested with Live 12.4 Suite)
 - For free sentences, questions and advice: a command-line AI program, see [below](#the-ai-program).
   Simple commands work without it.
-- Optional, for listening: [PlugShelf](https://github.com/UlrichLab/PlugShelf) and macOS 14.2 or newer
+- Optional, for listening and chains: [PlugShelf](https://github.com/UlrichLab/PlugShelf) and macOS 14.2 or newer
 
 ## Installation
 
@@ -102,6 +105,10 @@ standard input and expects the answer in the field `structured_output`. For anot
 - **Read aloud:** the gear has a switch that lets GroovePilot speak its answers.
 - **Listening:** keep PlugShelf open. GroovePilot plays the part in Live while PlugShelf measures, so it takes as long as the
   part itself. Press stop in Live to end early. Solo, loop and position are put back afterwards.
+- **Chains:** keep PlugShelf open. It picks the plug-ins you own for each chain and writes the rack; GroovePilot puts it on the
+  track. A chain with its own instrument goes on an empty MIDI track.
+- **Seeing it:** with a PlugShelf newer than 0.14.0, its Live Analyzer shows the track GroovePilot is listening to, and Freq
+  Charts draws the measured curve with the suggested EQ over it.
 
 ## Safety
 
@@ -121,7 +128,7 @@ Still, save your set before you let any tool change it.
 - **Free sentences** go through the AI program you set up, usually to its provider's servers. What is sent: your sentence and
   the last few messages, names of tracks, clips, devices, plug-ins, scenes and pads, parameter values, for some requests MIDI
   notes, for listening the measured numbers, and matching built-in articles.
-- PlugShelf passes on measurements only, no sound.
+- PlugShelf passes on measurements only, no sound. Names, purposes and plug-ins of matching chains can be part of what is sent.
 
 ## Limits
 
@@ -154,7 +161,7 @@ Apple silicon and Intel; it needs Xcode.
 
 | Path | Purpose |
 | --- | --- |
-| `app/` | The Mac app in Swift: window, speech, instant commands (`Parser.swift`), language model (`Brain.swift`), PlugShelf (`Ears.swift`) |
+| `app/` | The Mac app in Swift: window, speech, instant commands (`Parser.swift`), language model (`Brain.swift`), PlugShelf (`Ears.swift` for listening, `Chains.swift` for chains and frequencies) |
 | `ableton/GroovePilot/` | The control surface in Python that runs inside Live |
 | `knowledge/` | Built-in articles about Live and its controls |
 | `tests/` | Tests with a simulated Live, and whole sentences through the real app |
