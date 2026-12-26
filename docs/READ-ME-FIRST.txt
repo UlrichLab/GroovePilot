@@ -1,0 +1,34 @@
+GroovePilot: control Ableton Live 12 by voice or text. English below, Deutsch weiter unten.
+https://github.com/UlrichLab/GroovePilot
+
+
+ENGLISH
+
+1. Drag GroovePilot.app into your Applications folder.
+2. Open the folder "For Live" and copy the folder "GroovePilot" inside it to
+   Music > Ableton > User Library > Remote Scripts
+   If "Remote Scripts" does not exist, create it.
+3. Restart Live. Open Settings > Link, Tempo & MIDI, choose GroovePilot as control surface in a free row.
+   Leave input and output on None.
+4. Open GroovePilot. It is not notarized by Apple, so macOS blocks it the first time.
+   Then go to System Settings > Privacy & Security, scroll down and click Open Anyway.
+5. Allow the microphone and speech recognition when you speak for the first time.
+
+Simple commands work right away. Free sentences, questions and advice also need an AI program for the
+command line. How to set it up is on the web page above under "The AI program".
+
+
+DEUTSCH
+
+1. Zieh GroovePilot.app in deinen Programme-Ordner.
+2. Öffne den Ordner „For Live“ und kopiere den Ordner „GroovePilot“ darin nach
+   Musik > Ableton > User Library > Remote Scripts
+   Wenn es „Remote Scripts“ nicht gibt, leg den Ordner an.
+3. Starte Live neu. Öffne Einstellungen > Link, Tempo & MIDI und wähle in einer freien Zeile GroovePilot
+   als Bedienoberfläche. Eingang und Ausgang bleiben auf „Keine“.
+4. Öffne GroovePilot. Die App ist nicht von Apple beglaubigt, deshalb blockiert macOS sie beim ersten Mal.
+   Geh dann zu Systemeinstellungen > Datenschutz & Sicherheit, scroll nach unten und klick „Dennoch öffnen“.
+5. Erlaube Mikrofon und Spracherkennung, wenn du das erste Mal sprichst.
+
+Einfache Befehle gehen sofort. Für freie Sätze, Fragen und Empfehlungen brauchst du zusätzlich ein KI-Programm
+für die Kommandozeile. Wie du es einrichtest, steht auf der Webseite oben unter „The AI program“.

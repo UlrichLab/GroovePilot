@@ -2,11 +2,11 @@
 # Builds GroovePilot.app next to this script.
 set -euo pipefail
 cd "$(dirname "$0")"
-swift build -c release --package-path app
+[ -n "${BINARY:-}" ] || { swift build -c release --package-path app; BINARY=app/.build/release/GroovePilot; }
 NAME="${NAME:-GroovePilot}"  # the visible name; change it here
-APP=GroovePilot.app
+APP="${APP:-GroovePilot.app}"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
-cp app/.build/release/GroovePilot "$APP/Contents/MacOS/GroovePilot"
+cp "$BINARY" "$APP/Contents/MacOS/GroovePilot"
 mkdir -p "$APP/Contents/Resources"; cp knowledge/themen.json knowledge/regler.json icon/icon.icns "$APP/Contents/Resources/"  # built-in knowledge
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>

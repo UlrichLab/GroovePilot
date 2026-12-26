@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/icon.png" width="180" alt="GroovePilot icon: a smiley with a chef's hat above the word Live"></p>
 <h1 align="center">GroovePilot</h1>
 <p align="center"><b>Talk to Ableton Live. You make the creative decisions, GroovePilot does the clicking.</b><br>
-macOS · Ableton Live 12 · English and German</p>
+macOS · Ableton Live 12 · English and German<br><br>
+<a href="../../releases/latest"><b>Download</b></a></p>
 
 GroovePilot is a small Mac app that floats above Ableton Live. Hold a key, say what you want, let go. It works on your real
 set: tracks, clips, devices, plug-ins, automation, MIDI notes, scenes and racks. You can type instead of speaking, ask how
@@ -52,37 +53,25 @@ something in Live works, or ask for advice on your sound.
 
 ## Requirements
 
-- macOS 14 or newer
+- macOS 14 or newer, Apple silicon or Intel
 - Ableton Live 12 (developed and tested with Live 12.4 Suite)
-- Apple's command line tools with Swift to build the app: `xcode-select --install`
 - For free sentences, questions and advice: a command-line AI program, see [below](#the-ai-program).
   Simple commands work without it.
 - Optional, for listening: [PlugShelf](https://github.com/UlrichLab/PlugShelf) and macOS 14.2 or newer
 
 ## Installation
 
-There is no ready-made download yet, so you build the app once yourself.
-
-1. Get the code and build the app:
-
-   ```bash
-   git clone https://github.com/UlrichLab/GroovePilot.git
-   cd GroovePilot
-   ./build.sh
-   ```
-
-2. Copy the control surface into Live's User Library. The script uses the standard place,
-   `~/Music/Ableton/User Library`. If yours is elsewhere, change `DEST` in `install.sh`.
-
-   ```bash
-   ./install.sh
-   ```
-
+1. Download `GroovePilot-…-mac.zip` from the [latest release](../../releases/latest), unpack it and drag **GroovePilot.app**
+   into your Applications folder.
+2. Open the folder **For Live** from the download and copy the folder **GroovePilot** inside it to
+   `Music/Ableton/User Library/Remote Scripts`. If `Remote Scripts` does not exist, create it.
 3. Restart Live and open **Settings › Link, Tempo & MIDI**. In a free row choose **GroovePilot** as control surface and
    leave input and output on **None**.
-4. Open `GroovePilot.app`. The dot at the top turns green when it is connected.
-5. The first time you speak, macOS asks for the microphone and for speech recognition. Allow both. After a new build macOS
-   may ask again.
+4. Open GroovePilot. It is not notarized by Apple, so macOS blocks it the first time. Go to **System Settings › Privacy &
+   Security**, scroll down and click **Open Anyway**. The dot at the top of the window turns green when Live is connected.
+5. The first time you speak, macOS asks for the microphone and for speech recognition. Allow both.
+
+You would rather build it yourself? See [For developers](#building-it-yourself).
 
 ## The AI program
 
@@ -146,6 +135,22 @@ Still, save your set before you let any tool change it.
   answers in English are written from them.
 
 ## For developers
+
+### Building it yourself
+
+You need Apple's command line tools with Swift (`xcode-select --install`).
+
+```bash
+git clone https://github.com/UlrichLab/GroovePilot.git
+cd GroovePilot
+./build.sh      # builds GroovePilot.app
+./install.sh    # copies the control surface into ~/Music/Ableton/User Library, then restart Live
+```
+
+After a new build macOS may ask for the microphone and speech recognition again. `./release.sh` builds the download for
+Apple silicon and Intel; it needs Xcode.
+
+### Source layout and tests
 
 | Path | Purpose |
 | --- | --- |
