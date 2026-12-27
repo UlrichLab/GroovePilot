@@ -20,7 +20,7 @@ struct Chord: Equatable {
     var low: Int { bass ?? root }
     var third: Int? { tones.first { $0 == 3 || $0 == 4 }.map { (root + $0) % 12 } }
     var seventh: Int? { tones.first { $0 == 10 || $0 == 11 || ($0 == 9 && kind == "dim7") }.map { (root + $0) % 12 } }
-    func label(_ flats: Bool) -> String { Theory.note(root, flats: flats) + kind + (bass.map { "/" + Theory.note($0, flats: flats) } ?? "") }
+    func label(_ flats: Bool) -> String { Theory.note(root, flats: flats) + kind + (bass.map { "/" + Theory.note($0, flats: flats && !($0 == (root + 4) % 12 && [2, 4, 9, 11].contains(root))) } ?? "") }  // A7/C#, never A7/Db
 }
 
 enum Theory {

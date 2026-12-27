@@ -179,7 +179,7 @@ Eine neue Spur legt es sofort an. Bei mehreren Spuren oder einem belegten Platz 
 Ganze Stücke mit mehreren Spuren
 • „Erstelle einen Techno-Song in F-Moll“, „Erstelle einen Drum-and-Bass-Song mit 96 Takten“, „Schreib einen Gospel-Song in Eb-Dur“. Mit Abschnitten, etwa Intro, Strophe, Refrain oder Break, Build-up, Drop. Je Abschnitt ein Clip und ein Marker.
 • „Komponiere eine Sinfonie in C-Moll“ schreibt 15 Orchesterspuren in sechs Abschnitten. „Schreib ein Stück für Cello und Violine in D-Moll“, „Komponiere ein Klaviertrio in F-Dur mit Aufbau“.
-• „Schreib ein Streichquartett in G-Moll“ ergibt acht Takte ohne Abschnitte. Weitere Besetzungen: Orchester, Kammerorchester, Streichorchester, Streichtrio, Holzbläser, Blechbläser, Chor.
+• „Schreib ein Streichquartett in G-Moll“ oder „Schreib ein Quartett für Violine und Cello“ ergibt 16 Takte für zwei Geigen, Bratsche und Cello: Thema, Dialog, eine tiefe Stimme singt, versetzte Einsätze. Gibt es die vier Spuren schon, schreibt GroovePilot dorthin, vor dem Ersetzen fragt es. Andere Besetzungen ergeben acht Takte ohne Abschnitte. Weitere Besetzungen: Orchester, Kammerorchester, Streichorchester, Streichtrio, Holzbläser, Blechbläser, Chor.
 • „Mach einen House-Loop mit 8 Takten“, „Schreib Akkorde, Bass und Melodie im Neo-Soul-Stil in Eb-Moll“.
 Aus einem Loop ein Arrangement · neu in 0.7.0
 • „Mach aus dem Loop ein Arrangement“, „Mach aus Szene 2 einen Song“, „Mach aus Takt 1 bis 8 ein Arrangement“. Der Loop braucht Clips auf mindestens zwei Spuren und darf 32 Takte lang sein.

@@ -47,8 +47,8 @@ enum Orchestra {
     harpsichord|Cembalo|Harpsichord|keys|29 89|43 84|Harpsichord|
     organ|Orgel|Organ|keys|36 96|43 84|Organ Church Slow,Organ Soft|kirchenorgel,pipe organ,church organ
     accordion|Akkordeon|Accordion|keys|53 93|55 84|~Accordion Unisono Pad|ziehharmonika
-    violin1|Violine 1|Violin 1|strings|55 100|64 91|Violin Strings|erste violine,erste geige,1 violine,1 geige,first violin
-    violin2|Violine 2|Violin 2|strings|55 96|57 79|Violin Strings|zweite violine,zweite geige,2 geige,second violin
+    violin1|Violine 1|Violin 1|strings|55 100|64 91|Violin Strings|violine i,violin i,geige 1,geige i,erste violine,erste geige,1 violine,1 geige,first violin
+    violin2|Violine 2|Violin 2|strings|55 96|57 79|Violin Strings|violine ii,violin ii,geige 2,geige ii,zweite violine,zweite geige,2 violine,2 geige,second violin
     violin|Violine|Violin|strings|55 100|62 88|Violin Strings|geige,geigen,violinen,violins,fiddle
     viola|Bratsche|Viola|strings|48 84|50 74|~Ensemble Strings|bratschen,violas
     cello|Cello|Cello|strings|36 76|38 64|Cello Strings,Cello Press|celli,violoncello,cellos
@@ -98,7 +98,7 @@ enum Orchestra {
         Ensemble(de: "Kammerorchester", en: "Chamber orchestra", aliases: ["kammerorchester", "kleines orchester", "chamber orchestra", "small orchestra"], seats: [
             ("flute", "mel8"), ("oboe", "alt"), ("horn", "ten"), ("violin1", "mel"), ("violin2", "alt"), ("viola", "ten"), ("cello", "bas"), ("doublebass", "bas8")]),
         Ensemble(de: "Streichorchester", en: "String orchestra", aliases: ["streichorchester", "string orchestra", "string section", "streichergruppe"], seats: [("violin1", "mel"), ("violin2", "alt"), ("viola", "ten"), ("cello", "bas"), ("doublebass", "bas8")]),
-        Ensemble(de: "Streichquartett", en: "String quartet", aliases: ["streichquartett", "string quartet"], seats: [("violin1", "mel"), ("violin2", "alt"), ("viola", "ten"), ("cello", "bas")]),
+        Ensemble(de: "Streichquartett", en: "String quartet", aliases: ["streichquartett", "streicherquartett", "streichquartettsatz", "quartettsatz", "quartett", "string quartet", "quartet"], seats: [("violin1", "mel"), ("violin2", "alt"), ("viola", "ten"), ("cello", "bas")]),
         Ensemble(de: "Streichtrio", en: "String trio", aliases: ["streichtrio", "string trio"], seats: [("violin", "mel"), ("viola", "ten"), ("cello", "bas")]),
         Ensemble(de: "Klaviertrio", en: "Piano trio", aliases: ["klaviertrio", "piano trio"], seats: [("violin", "mel"), ("cello", "bas"), ("piano", "arp")]),
         Ensemble(de: "Holzbläser", en: "Woodwinds", aliases: ["holzbläserquintett", "bläserquintett", "holzbläser", "woodwind quintet", "wind quintet", "woodwinds"], seats: [("flute", "mel"), ("oboe", "alt"), ("clarinet", "ten"), ("horn", "ten"), ("bassoon", "bas")]),

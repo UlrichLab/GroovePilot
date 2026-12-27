@@ -93,7 +93,7 @@ kreativen Entscheidungen. GroovePilot soll Live bis ins Detail kennen, ohne Hand
 | Wunsch | Stand |
 | --- | --- |
 | Auf GitHub als GroovePilot, ausführliche README, Tags, Icon, keine Nennung der KI | ✅ |
-| Fertiger Download ohne private Spuren | ✅ Version 0.1 und 0.7.0 |
+| Fertiger Download ohne private Spuren | ✅ Version 0.1, 0.7.0 und 0.7.1 |
 | Mit einer anderen KI oder in einer Cloud-Umgebung weiterarbeiten können, mit allem Wissen | ✅ diese Datei |
 
 ## Die Ebenen
@@ -150,6 +150,7 @@ erst zeigen, was es zusätzlich spart.
 - 0.6.0 bringt Voicings und Akkordwissen nach Tonal (MIT, siehe `docs/THIRD-PARTY.md`): 15 Voicings mit Stimmführung über die ganze Folge, 114 Akkordarten, 113 Skalen, 170 Folgen, Arpeggio-Reihenfolgen, euklidische Rhythmen und Fragen zu Akkorden. Jazz, Neo Soul und verwandte Stile spielen von selbst Rootless-Voicings. Geprüft mit Tests und am simulierten Set, nicht nach Gehör.
 
 - 0.7.0 löscht Spuren und Gruppen per Satz mit Rückfrage (`Parser.deletion`) und macht aus einem Loop auf mehreren Spuren ein Arrangement (`LoopSong.swift` plant, `loopsong.py` kopiert). Am simulierten Set geprüft. `Updater.swift` sucht neue Versionen auf GitHub, fragt, prüft Prüfsumme, Signatur und Version, tauscht App und Live-Dateien und zeigt danach `docs/neues.json`. Namen der Online-Programme stehen nur noch lokal in `assistant.json`.
+- 0.7.1 schreibt das Streichquartett neu (`Quartet.swift`). Anlass: Vier Stimmen spielten dieselben ganzen Noten parallel, weil „Quartett für Violine und Cello“ nicht verstanden wurde und an die KI ging. `QuartetTests` misst Rhythmus-Gleichheit, Parallelen und Kreuzungen.
 
 **Regel für neue Sätze:** drei Ergebnisse. Kein Treffer geht an die nächste Regel und am Ende an die KI. Erkannt, aber so nicht möglich, bekommt eine Antwort (`Parser.note`). Gültig ist nur der ganze Satz mit eindeutigen Spuren. Immer auch Gegenbeispiele testen. Was Live im Zustand schon meldet, beantwortet `Parser.answer`.
 
@@ -218,6 +219,7 @@ sentence ─ Parser (rules) ─────────────┐
 | `…/Form.swift` | Families of styles, sections of a whole piece, inner voices, ostinato, acid lines, rolls, chords for the other mode |
 | `…/Muse.swift` | Sentence to `MusicWish`, wish to parts, parts to operations; questions about music. The whole sentence must be understood, else it returns nil |
 | `…/LoopSong.swift` | Loop to song: reads the sentence, finds out what each track is, plans the sections, asks. The copying is `op_arrange_loop` in `ableton/GroovePilot/loopsong.py` |
+| `…/Quartet.swift` | String quartet with four lines of their own: textures by phrase, imitation, clean-up of parallels |
 | `…/Updater.swift` | New versions: check, install, what is new. `--check-update` in the terminal shows what it finds |
 | `…/Kontakt.swift` | Finds the owner's Kontakt presets by name. Never put anybody's library list into the repo |
 | `…/LiveWindow.swift` | What only Live's window offers: grouping, track widths, zoom |
@@ -282,7 +284,7 @@ Release: raise the version in `build.sh`, write what is new into `docs/neues.jso
 
 ## State on 27 December 2026
 
-Version 0.7.0 is released, the first one that updates itself; 0.1 came before it. Results of the last run: 46 Python tests and 81 Swift tests pass
+Version 0.7.1 is released. 0.7.0 was the first one that updates itself, 0.1 came before it. Results of the last run: 46 Python tests and 85 Swift tests pass
 (2 more need PlugShelf). The sentence lists that need an AI were last run before 0.4: `saetze` 57/57, `musik` 28/29, `ansichten` 8/8, `ausgaenge` 6/6,
 `sentences` 19/19, `chains_en` 4/4, `fragen` 19/20, `chains` 10/12.
 

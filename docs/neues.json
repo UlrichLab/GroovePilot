@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.7.1",
+    "de": [
+      "Streichquartett neu geschrieben: Thema, Dialog der Geigen, singendes Cello, singende Bratsche und versetzte Einsätze. Jede Stimme hat eine eigene Linie, mit Umkehrungen und Akkordwechseln im Takt.",
+      "Mehr Sätze verstanden: „Schreib ein Quartett für Violine und Cello“, „Komponiere etwas für Streichquartett in D-Moll“.",
+      "Gibt es die vier Spuren schon, schreibt GroovePilot dorthin und fragt, bevor es Clips ersetzt."
+    ],
+    "en": [
+      "String quartet rewritten: theme, dialogue of the violins, singing cello, singing viola and staggered entries. Every voice has a line of its own, with inversions and chord changes inside the bar.",
+      "More sentences understood: “Write a quartet for violin and cello”, “Write something for string quartet in D minor”.",
+      "If the four tracks are already there, GroovePilot writes on them and asks before it replaces clips."
+    ]
+  },
+  {
     "version": "0.7.0",
     "de": [
       "Aus einem Loop ein Arrangement: „Mach aus dem Loop ein Arrangement“ teilt die Elemente deiner Spuren in Intro, Groove, Break, Build-up, Drop und Outro auf. Erst kommt der Plan, der Loop bleibt unverändert.",
@@ -16,17 +29,37 @@
   },
   {
     "version": "0.6.0",
-    "de": ["15 Voicings mit weicher Stimmführung, zum Beispiel Drop 2, Rootless, Quarten und Upper Structures.", "114 Akkordarten, 113 Skalen und 170 Akkordfolgen.", "Fragen zu Akkorden: „Zeig mir Voicings für Dm7“, „Welcher Akkord ist C E G B?“"],
-    "en": ["15 voicings with smooth voice leading, such as drop 2, rootless, fourths and upper structures.", "114 chord types, 113 scales and 170 chord progressions.", "Questions about chords: “Show me voicings for Dm7”, “What chord is C E G B?”"]
+    "de": [
+      "15 Voicings mit weicher Stimmführung, zum Beispiel Drop 2, Rootless, Quarten und Upper Structures.",
+      "114 Akkordarten, 113 Skalen und 170 Akkordfolgen.",
+      "Fragen zu Akkorden: „Zeig mir Voicings für Dm7“, „Welcher Akkord ist C E G B?“"
+    ],
+    "en": [
+      "15 voicings with smooth voice leading, such as drop 2, rootless, fourths and upper structures.",
+      "114 chord types, 113 scales and 170 chord progressions.",
+      "Questions about chords: “Show me voicings for Dm7”, “What chord is C E G B?”"
+    ]
   },
   {
     "version": "0.5.0",
-    "de": ["GroovePilot schreibt Musik ohne KI: einzelne Stimmen und ganze Stücke in 152 Stilen und jeder Tonart.", "Orchester, Streichquartett und andere Besetzungen auf mehreren Spuren, auch als MIDI-Datei."],
-    "en": ["GroovePilot writes music without an AI: single parts and whole pieces in 152 styles and every key.", "Orchestra, string quartet and other ensembles on several tracks, also as a MIDI file."]
+    "de": [
+      "GroovePilot schreibt Musik ohne KI: einzelne Stimmen und ganze Stücke in 152 Stilen und jeder Tonart.",
+      "Orchester, Streichquartett und andere Besetzungen auf mehreren Spuren, auch als MIDI-Datei."
+    ],
+    "en": [
+      "GroovePilot writes music without an AI: single parts and whole pieces in 152 styles and every key.",
+      "Orchestra, string quartet and other ensembles on several tracks, also as a MIDI file."
+    ]
   },
   {
     "version": "0.4.1",
-    "de": ["Modus „0 Tokens“ mit vielen festen Befehlen, ganz ohne KI.", "Chains nach Zweck, Drumkits auf eigene Spuren und Fragen zum Set."],
-    "en": ["Mode “0 Tokens” with many fixed commands, without any AI.", "Chains by purpose, drum kits on tracks of their own and questions about the set."]
+    "de": [
+      "Modus „0 Tokens“ mit vielen festen Befehlen, ganz ohne KI.",
+      "Chains nach Zweck, Drumkits auf eigene Spuren und Fragen zum Set."
+    ],
+    "en": [
+      "Mode “0 Tokens” with many fixed commands, without any AI.",
+      "Chains by purpose, drum kits on tracks of their own and questions about the set."
+    ]
   }
 ]

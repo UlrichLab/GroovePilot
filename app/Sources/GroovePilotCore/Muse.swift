@@ -28,8 +28,8 @@ final class Muse {
         ("band", "songs?|drops?|songidee|song ideen?|track ideen?|arrangements?|bandarrangement|band|loop ideen?|ideen?|ideas?|instrumental|komposition|composition|stück|musik ?stück|music|musik|piece")]
     private static let moods: [(String, String)] = [("major", "fröhliche[nrs]?|glückliche[nrs]?|happy|heitere[nrs]?|cheerful"), ("minor", "traurige[nrs]?|sad|melancholische[nrs]?|melancholic|emotionale[nrs]?|emotional"), ("phrygian", "düstere[nrs]?|dunkle[nrs]?|dark|bedrohliche[nrs]?|böse[nrs]?|evil"),
         ("lydian", "verträumte[nrs]?|traumhafte[nrs]?|dreamy|schwebende[nrs]?|magische[nrs]?|magical"), ("doubleharmonic", "mystische[nrs]?|mystical|geheimnisvolle[nrs]?")]
-    private static let fillers = #"und|and|mit|with|für|for|in|im|ins|der|die|das|den|dem|des|ein|eine|einen|einer|eines|einem|a|an|the|mir|me|uns|bitte|mal|neue[nrs]?|new|schöne[nrs]?|coole[nrs]?|nice|cool|als|as|von|of|aus|from|zu|to|stil|style|art|typische[nrs]?|passende[nrs]?|midi|clips?|spuren|spur|tracks?|instrumente?n?|instruments?|jedes?|jeweils|each|every|alle|all|eigene[nrs]?|own|verschiedene[nrs]?|mehrere[nrs]?|several|separate[nrs]?|lang|long|dazu|1|mehrspurige[nrs]?|multitrack|gleichzeitig|at once|noten|notes|tonart|key|mach|sounds?|klang|klänge[n]?|gespielt|von|teile?|parts?|stimmen?|voices?|it|es|on|auf|komplette[nrs]?|ganze[nrs]?|full|complete|draus|daraus"#
-    private static let verb = #"^(?:kannst du |könntest du |can you |could you )?(?:mach|mache|machst|schreib|schreibe|schreibst|erstell|erstelle|erstellst|erstellen|erzeug|erzeuge|erzeugen|komponier|komponiere|komponieren|generier|generiere|generieren|bau|baue|leg|lege|gib|spiel|spiele|ich will|ich möchte|ich brauche|ich hätte gerne?|create|make|write|compose|generate|build|give|add|play|i want|i need) "#
+    private static let fillers = #"und|and|mit|with|für|for|in|im|ins|der|die|das|den|dem|des|ein|eine|einen|einer|eines|einem|a|an|the|mir|me|uns|bitte|mal|neue[nrs]?|new|schöne[nrs]?|coole[nrs]?|nice|cool|als|as|von|of|aus|from|zu|to|stil|style|art|typische[nrs]?|passende[nrs]?|midi|clips?|spuren|spur|tracks?|instrumente?n?|instruments?|jedes?|jeweils|each|every|alle|all|eigene[nrs]?|own|verschiedene[nrs]?|mehrere[nrs]?|several|separate[nrs]?|lang|long|dazu|1|mehrspurige[nrs]?|multitrack|gleichzeitig|at once|noten|notes|tonart|key|mach|sounds?|klang|klänge[n]?|gespielt|von|teile?|parts?|stimmen?|voices?|it|es|on|auf|etwas|something|richtige[nrs]?|echte[nrs]?|komplexe[nrs]?|anspruchsvolle[nrs]?|complex|komplette[nrs]?|ganze[nrs]?|full|complete|draus|daraus"#
+    private static let verb = #"^(?:kannst du |könntest du |can you |could you )?(?:mach|mache|machst|schreib|schreibe|schreibst|erstell|erstelle|erstellst|erstellen|erzeug|erzeuge|erzeugen|komponier|komponiere|komponieren|generier|generiere|generieren|bau|baue|leg|lege|gib|spiel|spiele|ich will|ich möchte|ich wollte?|ich brauche|ich hätte gerne?|create|make|write|compose|generate|build|give|add|play|i want|i need) "#
 
     static func read(_ text: String, _ parser: Parser) -> MusicWish? {
         guard Parser.orders(text), text.count < 260 else { return nil }
@@ -128,6 +128,11 @@ final class Muse {
         let players = Orchestra.all.filter { $0.id != "drums" }.flatMap { i in i.aliases.flatMap { [($0, i.id)] } }
         // "bass" and "lead" are music words; the instruments called so have longer names
         for _ in 0..<24 { if let id = longest(players) { if !w.instruments.contains(id) { w.instruments.append(id) } } else { break } }
+        // "a quartet of violin and cello" is a string quartet; other quartets need their four players named
+        let bows: Set<String> = ["violin1", "violin2", "violin", "viola", "cello", "strings"]
+        if w.ensemble == nil, Set(w.instruments) == Set(Composer.quartetSeats) { w.ensemble = 3; w.instruments = [] }
+        if w.ensemble == 3, !w.instruments.isEmpty { if bows.isSuperset(of: w.instruments) { w.instruments = [] } else if w.instruments.count == 4 { w.ensemble = nil } }
+        if w.ensemble == 3 { _ = take("(?:4|vier|four) (?:einzelnen? |eigenen? |midi )?(?:spuren|stimmen|tracks|voices|parts)") }
         for (id, p) in types where take(p) != nil { kinds.append(id) }
         for id in ["drums"] where take("schlagzeug|drumset|drum kit") != nil && !kinds.contains(id) { kinds.append(id) }
         func says(_ p: String) -> Bool { text.range(of: #"(?i)\b(?:"# + p + #")\b"#, options: .regularExpression) != nil }
@@ -251,6 +256,14 @@ final class Muse {
                 title = L("Akkorde aus der Skala", "chords from the scale")
             }
         }
+        // a string quartet gets harmony in phrases, with inversions and two chords in a bar
+        let quartet = w.kind == "ensemble" && w.ensemble == 3 && w.playing == nil
+        let phrased = quartet && w.chords.isEmpty && w.progression == nil && (style == nil || ["classical", "romantic", "baroque"].contains(style!.id)) && ["minor", "harmonicminor", "major"].contains(id) && !["b", "up"].contains(section?.id ?? "")
+        if phrased {
+            let major = Key(root: r, scale: Theory.scale(minor ? "minor" : "major"), flats: key.flats)
+            plan = try Composer.quartetPlan(minor: minor, bars: w.bars ?? 16, bar: bar, closing: section == nil || final, turn: turn + (section?.chords ?? 0)).map { try $0.map { guard let c = Theory.numeral($0, in: major) else { throw BridgeError($0) }; return c } }
+            title = ""
+        }
         // the middle of a classical piece goes to the relative key and comes home over the dominant
         let home = key
         if let s = section, s.id == "b", Form.family(style?.id) == .art || style == nil, w.chords.isEmpty, ["minor", "harmonicminor", "major"].contains(id) {
@@ -270,13 +283,13 @@ final class Muse {
         }
         // a piece ends on its tonic, reached over the dominant
         let ends = section != nil ? final : w.kind == "ensemble" && w.chords.isEmpty && w.progression == nil
-        if ends, ["minor", "harmonicminor", "major"].contains(id) || section != nil {
-            let n = w.bars ?? max(plan.count, 8); plan = (0..<n).map { plan[$0 % plan.count] }
+        if ends, !phrased, ["minor", "harmonicminor", "major"].contains(id) || section != nil {
+            let n = w.bars ?? max(plan.count, quartet ? 16 : 8); plan = (0..<n).map { plan[$0 % plan.count] }
             let functional = !club && ["minor", "harmonicminor", "major"].contains(id)
             plan[n - 1] = [functional ? Theory.numeral(minor ? "i" : "I", in: home)! : Theory.stacked(home, 0)]
             if functional, n > 2 { plan[n - 2] = [Theory.numeral("V7", in: home)!] }
         }
-        let bars = w.bars ?? max(plan.count, plan.count % 4 == 0 ? 8 : plan.count * 2)
+        let bars = w.bars ?? max(quartet ? 16 : 0, plan.count, plan.count % 4 == 0 ? 8 : plan.count * 2)
         // these voicings live from the seventh: our own progressions get it from the key, chords from the sentence stay as they are
         if let v = w.voicing, Voicing.wantsSeventh(v), w.chords.isEmpty { plan = plan.map { $0.map { Voicing.enriched($0, Theory.local(key, $0)) } } }
         var music = Composer(key: key, style: style, bars: bars, bar: bar, plan: plan, dice: dice, turn: turn)
@@ -353,6 +366,15 @@ final class Muse {
             if i.id == "timpani" { add(i, music.hits(i)) } else if bassy.contains(i.id) && i.id != "cello" { add(i, music.bass(i, pattern: style?.bass ?? "two")) }
             else if chordal.contains(i.id) { add(i, music.chords(i, pattern: one(Form.compChoice, style?.comp ?? "hold"), bassBelow: false)) }
             else { add(i, music.articulate(music.melody(i, density: style?.density ?? "m"), w.playing)) }
+        case "ensemble" where quartet:
+            let who = Composer.quartetSeats.map(Orchestra.get), lines = music.quartet(who, density: ["x", "h"].contains(style?.density ?? "") ? "h" : "m", lift: lift, section: section, final: ends)
+            let gain: Double = [0.7, 0.85, 1, 1.15][energy], length = Double(bars) * bar
+            for (i, l) in zip(who, lines) {
+                add(i, l.map { n in
+                    var n = n; let x = n.at / length, phrase = (n.at / bar).truncatingRemainder(dividingBy: 4) / 4
+                    n.vel = max(18, min(124, n.vel * gain * (0.93 + 0.12 * sin(phrase * .pi)) * (section?.id == "up" ? 0.8 + 0.35 * x : 1))); return n
+                })
+            }
         case "ensemble":
             let set = music.voices()
             var chairs: [(Instrument, String)]
@@ -499,7 +521,27 @@ final class Muse {
         var taken = Set(tracks.map { Parser.key($0["name"] as? String ?? "") }), actions = [JSON](), lines = [String](), names = [String](), fresh = 0, missing = [String]()
         let scenes = (st["scenes"] as? [Any])?.count ?? 0
         if let s = w.scene, s < 1 || s > scenes { throw BridgeError(L("Szene \(s) gibt es nicht, es sind \(scenes).", "There is no scene \(s), there are \(scenes).")) }
-        var question = ""
+        var question = "", confirmed: String?
+        if w.kind == "ensemble", w.ensemble == 3, over.isEmpty {  // the four tracks are there already: write on them
+            let hits = parts.map { p in tracks.filter { t in t["kind"] as? String == "midi" && p.instrument.aliases.contains(Parser.clean(t["name"] as? String ?? "")) } }
+            if hits.allSatisfy({ $0.count == 1 }) {
+                for (n, h) in hits.enumerated() { parts[n].target = h[0]["id"] as? String }
+                let from = Double(w.at ?? 1), to = from + Double(bars), ids = hits.compactMap { $0[0]["id"] as? String }, all = hits.map { $0[0]["name"] as? String ?? "" }.joined(separator: ", ")
+                if w.scene == nil {
+                    let detail = try ask(["cmd": "state", "params_for": ids])["tracks"] as? [JSON] ?? []
+                    let full = detail.filter { ids.contains($0["id"] as? String ?? "") }.filter { t in (t["clips"] as? [JSON] ?? []).contains { c in (c["bar"] as? NSNumber)?.doubleValue ?? 0 < to && (c["end_bar"] as? NSNumber)?.doubleValue ?? 0 > from } }
+                    if !full.isEmpty {
+                        let clear: JSON = ["op": "clear_range", "tracks": full.compactMap { $0["id"] as? String }, "bar": from, "bars": bars]
+                        actions.append(clear)
+                        // the bridge only names what it would remove; the yes to our question covers exactly that
+                        let look = try ask(["cmd": "run", "actions": [clear], "fingerprint": st["fingerprint"] ?? ""])
+                        guard look["needs_confirmation"] as? Bool == true, let what = look["error"] as? String else { throw BridgeError(look["error"] as? String ?? L("Diese Takte kann ich dort nicht ersetzen.", "I cannot replace these bars there.")) }
+                        confirmed = what
+                    }
+                    question = full.isEmpty ? L("Auf deine Spuren \(all) schreiben?", "Write on your tracks \(all)?") : L("Auf \(all) die Takte \(Int(from)) bis \(Int(to) - 1) durch dieses Quartett ersetzen?", "Replace bars \(Int(from)) to \(Int(to) - 1) on \(all) with this quartet?")
+                }
+            }
+        }
         for n in parts.indices {
             let i = parts[n].instrument
             var id = parts[n].target, name = parts[n].name
@@ -517,7 +559,7 @@ final class Muse {
                 }
                 if (detail["devices"] as? [Any])?.isEmpty == true { note += "\n" + L("Auf \(name) liegt noch kein Instrument, du hörst also noch nichts.", "There is no instrument on \(name) yet, so you will hear nothing.") }
                 overwrite = busy(detail, w)
-                if overwrite, over.isEmpty { question = L("Auf \(name) liegt dort schon ein Clip. Dessen Noten in diesem Bereich ersetzen?", "There already is a clip on \(name). Replace its notes in this range?") }
+                if overwrite, over.isEmpty, question.isEmpty { question = L("Auf \(name) liegt dort schon ein Clip. Dessen Noten in diesem Bereich ersetzen?", "There already is a clip on \(name). Replace its notes in this range?") }
             } else {
                 var k = 2; let base = name
                 while taken.contains(Parser.key(name)) { name = "\(base) \(k)"; k += 1 }
@@ -551,7 +593,8 @@ final class Muse {
         if w.kontakt, !missing.isEmpty { note += "\n" + L("In Lives Browser fand ich dafür kein Kontakt-Preset.", "I found no Kontakt preset for this in Live’s browser.") }
         if !w.kontakt, lines.contains(where: { $0.contains(L("Ersatzklang", "stand-in")) }) { note += "\n" + L("Mit dem Zusatz „mit Kontakt“ suche ich in deinen Kontakt-Klängen.", "Add “with Kontakt” and I look through your Kontakt sounds.") }
         let head = note.trimmingCharacters(in: .newlines) + (lines.isEmpty ? "" : "\n" + lines.joined(separator: "\n"))
-        let pending: JSON = ["cmd": "run", "actions": actions, "fingerprint": st["fingerprint"] ?? "", "music": true]
+        var pending: JSON = ["cmd": "run", "actions": actions, "fingerprint": st["fingerprint"] ?? "", "music": true]
+        if let confirmed { pending["confirmed"] = confirmed }
         if fresh > 1 || !question.isEmpty {
             let what = question.isEmpty ? L("\(fresh) Spuren so anlegen?", "Create these \(fresh) tracks?") : question
             return Answer(text: head + "\n" + what, ok: true, pending: pending)
