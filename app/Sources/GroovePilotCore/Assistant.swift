@@ -11,7 +11,18 @@ public struct Answer {
 /// One request at a time: instant parser first, then the language model, with one corrected retry.
 public final class Assistant {
     private var history: [String] = [], heard: [String] = [], chains: [Shelf.Chain] = [], last: (JSON, String, String)?
+    private let habits = Habits()
     public init() {}
+
+    /// nil if the sentence is new, or what was learned does not work here; then the AI reads it again.
+    private func fromHabit(_ text: String, _ st: JSON) throws -> Answer? {
+        habits.moveOn()
+        guard let actions = habits.actions(for: text, st) else { return nil }
+        let (a, raw) = try run(actions, st, text)
+        if a.ok { return a }
+        habits.forgetNewest()
+        return (raw["done"] as? [Any] ?? []).isEmpty ? nil : a
+    }
 
     public func state(paramsFor: [String] = []) throws -> JSON { try Bridge.send(["cmd": "state", "params_for": paramsFor]) }
 
@@ -20,7 +31,10 @@ public final class Assistant {
             let st = try state()
             let a: Answer
             if let actions = Parser(state: st).parse(text) {
+                if actions.first?["op"] as? String == "undo" { habits.forgetNewest() } else { habits.moveOn() }
                 a = try run(actions, st, text).0
+            } else if let b = try fromHabit(text, st) {
+                a = b
             } else {
                 status(L("Ich überlege …", "Thinking …"))
                 a = try viaBrain(text, st, status)
@@ -128,6 +142,7 @@ public final class Assistant {
             return Answer(text: said + "\n\n" + L("Soll ich das so machen? (\(n) \(n == 1 ? "Schritt" : "Schritte"))", "Shall I do that? (\(n) \(n == 1 ? "step" : "steps"))"), ok: true, pending: req)
         }
         let (a, raw) = try run(prepare(first.actions, status), full, text)
+        if a.ok, a.pending == nil { habits.learn(text, first.actions, full) }
         guard !a.ok, a.pending == nil, raw["failed_index"] != nil else { return a }
 
         let done = raw["done"] as? [String] ?? []
@@ -249,7 +264,22 @@ public final class Assistant {
 
     private func report(_ r: JSON, _ req: JSON) -> Answer {
         let done = (r["done"] as? [String] ?? []).joined(separator: "\n")
-        if r["ok"] as? Bool == true { return Answer(text: done, ok: true) }
+        if r["ok"] as? Bool == true {
+            var lines = [done]
+            if let wish = r["group"] as? JSON {
+                let n = (wish["ids"] as? [Any])?.count ?? 0, name = wish["name"] as? String ?? ""
+                do {
+                    try LiveWindow.group(wish)
+                    lines.append(L("\(n) Spuren liegen jetzt in der Gruppe\(name.isEmpty ? "" : " „\(name)“").", "\(n) tracks are now in the group\(name.isEmpty ? "" : " “\(name)”")."))
+                } catch { return Answer(text: done + "\n" + L("Gruppieren ging nicht: ", "Grouping did not work: ") + error.localizedDescription, ok: false) }
+            }
+            for wish in r["window"] as? [JSON] ?? [] {
+                do { if let note = try LiveWindow.change(wish) { lines.append(note) } } catch {
+                    return Answer(text: (lines + [L("In Lives Fenster ging es nicht: ", "It did not work in Live's window: ") + error.localizedDescription]).joined(separator: "\n"), ok: false)
+                }
+            }
+            return Answer(text: lines.joined(separator: "\n"), ok: true)
+        }
         return Answer(text: [done, r["error"] as? String ?? L("Unbekannter Fehler", "Unknown error")].filter { !$0.isEmpty }.joined(separator: "\n"), ok: false)
     }
 }

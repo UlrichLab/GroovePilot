@@ -67,6 +67,66 @@ class Ops(unittest.TestCase):
         self.assertFalse(self.run_(dict(fx, tracks=["5", "6"]))["ok"])
         self.assertIn("MIDI-Spur", self.run_(dict(synth, tracks=["5"]))["error"])
 
+    def test_split_pads(self):
+        t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit")); n = len(self.song.tracks)
+        self.song.taps = False
+        self.assertIn("nicht als Eingang", self.run_({"op": "split_pads", "tracks": ["7"]})["error"]); self.assertEqual((len(self.song.tracks), t.output_routing_type.display_name), (n, "Main"))
+        self.song.taps = True
+        self.assertIn("5 Audiospuren", self.ok({"op": "split_pads", "tracks": ["7"]}, {"op": "volume", "tracks": ["N0"], "db": -6})["done"][0])
+        new = self.song.tracks[8:13]
+        self.assertEqual([x.name for x in new], ["Kick 909", "Snare 909", "Clap 909", "Closed Hat", "Open Hat"])
+        self.assertEqual({(x.input_routing_type.display_name, x.current_monitoring_state) for x in new}, {(t.name, 0)})
+        self.assertEqual([x.input_routing_channel.display_name for x in new], ["909 Core Kit | GP%02d | Post Mixer" % i for i in range(1, 6)])  # the stand-in keeps the name it had then
+        self.assertEqual([c.name for c in t.devices[0].chains], [x.name for x in new])
+        self.assertEqual(t.output_routing_type.display_name, "Sends Only")
+        self.assertFalse(self.run_({"op": "split_pads", "tracks": ["5"]})["ok"])
+
+    def test_split_pads_of_one_name(self):
+        t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit"))
+        for c in t.devices[0].chains[:3]: c.name = "Snare Drum"
+        self.ok({"op": "split_pads", "tracks": ["7"]}); new = self.song.tracks[8:13]
+        self.assertEqual([x.name for x in new[:4]], ["Snare Drum", "Snare Drum 2", "Snare Drum 3", "Closed Hat"])
+        self.assertEqual(len({x.input_routing_channel.display_name for x in new}), 5); self.assertEqual(t.devices[0].chains[2].name, "Snare Drum")
+
+    def test_split_some_pads(self):
+        t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit"))
+        done = self.ok({"op": "split_pads", "tracks": ["7"], "chain": "kick, Snare 909"})["done"][0]
+        self.assertEqual([x.name for x in self.song.tracks[8:10]], ["Kick 909", "Snare 909"])
+        self.assertIn("Clap 909", done); self.assertEqual([p.mute for p in t.devices[0].drum_pads if p.chains], [False] * 5); self.assertEqual(t.output_routing_type.display_name, "Sends Only")
+
+    def test_split_outputs(self):
+        t = self.song.tracks[7]; d = fake_live.device("Reverb"); d.name, d.outs = "Digi-Box II", ["Track %d" % i for i in range(1, 17)] + ["Input"]; t.devices = [d]
+        r = self.ok({"op": "split_outputs", "tracks": ["7"], "name": "Digi"}); new = self.song.tracks[8:25]
+        self.assertEqual(([x.name for x in new][0], [x.name for x in new][15:]), ("Track 1", ["Track 16", "Input"])); self.assertTrue(all(x.arm for x in new)); self.assertFalse(t.arm)
+        self.assertEqual([x.input_routing_channel.display_name for x in new], [o + "-Digi-Box II" for o in d.outs])
+        self.assertEqual({(x.input_routing_type.display_name, x.current_monitoring_state) for x in new}, {(t.name, 0)}); self.assertEqual(t.output_routing_type.display_name, "Main")
+        self.assertEqual((r["group"]["name"], r["group"]["ids"], r["group"]["rows"]), ("Digi", [str(i) for i in range(7, 25)], list(range(7, 25)))); self.assertEqual(r["group"]["titles"][7], t.name)
+
+    def test_split_some_outputs(self):
+        t = self.song.tracks[7]; d = fake_live.device("Reverb"); d.name, d.outs = "Digi", ["Track 1", "Track 2", "Input"]; t.devices, n = [d], len(self.song.tracks)
+        self.assertIn("Track 2", self.run_({"op": "split_outputs", "tracks": ["7"], "chain": "Track 9"})["error"]); self.assertEqual(len(self.song.tracks), n)
+        self.assertNotIn("group", self.ok({"op": "split_outputs", "tracks": ["7"], "chain": "input, Track 1", "on": False})); self.assertEqual([x.name for x in self.song.tracks[8:]], ["Input", "Track 1"])
+
+    def test_no_outputs(self):
+        n = len(self.song.tracks); self.assertIn("keine einzelnen", self.run_({"op": "split_outputs", "tracks": ["4"]})["error"]); self.assertEqual(len(self.song.tracks), n)
+
+    def test_group_tracks(self):
+        g = self.song.tracks[0]; g.fold_state = 1
+        r = self.ok({"op": "group_tracks", "tracks": ["1", "2"], "name": "Kick & Snare"})["group"]; self.assertEqual((r["rows"], r["ids"], g.fold_state), ([1, 2], ["1", "2"], 0))
+        self.assertIn("verschiedenen", self.run_({"op": "group_tracks", "tracks": ["1", "4"]})["error"]); self.assertIn("Returns", self.run_({"op": "group_tracks", "tracks": ["R0"]})["error"])
+        self.assertNotIn("group", self.ok({"op": "mute", "tracks": ["1"]}))
+
+    def test_view(self):
+        v = self.e._app.view; look = lambda **a: self.ok(dict(a, op="view")).get("window")
+        look(name="arrangement"); self.assertEqual(self.e.handle({"cmd": "state"})["view"], "Arranger")
+        look(name="zoom", value="out"); self.assertEqual(v.zooms, [(2, False)] * 4)
+        w = look(name="track_width", value="fit")[0]; self.assertEqual((w["what"], w["value"], len(w["rows"]), v.focused_document_view), ("width", "fit", len(self.song.tracks), "Session"))
+        self.assertEqual(look(name="track_width", tracks=["4", "R0"])[0]["rows"], [4])
+        self.assertEqual([x["what"] for x in look(name="fit", value="all")], ["fit_song", "fit_tracks"])
+        look(name="groups"); self.assertEqual(self.song.tracks[0].fold_state, 1); self.assertEqual(len(look(name="track_width")[0]["titles"]), len(self.song.tracks) - 3)
+        self.assertEqual(look(name="large")[0]["what"], "side"); self.assertNotIn("Browser", v.shown)
+        self.assertEqual(look(name="sends", on=False)[0]["on"], False); self.assertIn("nicht", self.run_({"op": "view", "name": "x"})["error"])
+
     def test_scenes(self):
         self.ok({"op": "fire_scene", "scene": "Strophe"}); self.assertTrue(self.song.scenes[1].fired)
         self.ok({"op": "create_scene", "name": "Drop", "scene": 2}); self.assertEqual(self.song.scenes[2].name, "Drop")

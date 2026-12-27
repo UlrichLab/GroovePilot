@@ -5,9 +5,9 @@ are cut in free space behind the song and then copied into place."""
 import time
 
 try:
-    from .util import L, OpError, number, pick, same
+    from .util import L, OpError, clips_of, number, pick, same
 except ImportError:
-    from util import L, OpError, number, pick, same
+    from util import L, OpError, clips_of, number, pick, same
 
 EPS = 1e-3
 MAX_PIECES = 128
@@ -22,7 +22,7 @@ class Cut(object):
         self._copy(n, t, c, p)
         for cover in ([p + hi] if hi < n - EPS else []) + ([p + lo - n] if lo > EPS else []):
             t.delete_clip(self._copy(n, t, c, cover))
-        for x in t.arrangement_clips:
+        for x in clips_of(t):
             if abs(x.start_time - p - lo) < EPS and abs(x.end_time - p - hi) < EPS:
                 return x
         raise OpError(L("Live hat den Clip nicht wie erwartet gekürzt. Bitte mit Rückgängig prüfen"))
@@ -79,7 +79,7 @@ class Cut(object):
         lo = self._beats(a.get("bar") if a.get("bar") is not None else -1)
         hi = lo + float(a.get("bars") or 1) * self.bar_beats()
         if a.get("tracks"):
-            found = [(t, c) for t in self._all_tracks(self._targets(a, ids)) for c in getattr(t, "arrangement_clips", ())]
+            found = [(t, c) for t in self._all_tracks(self._targets(a, ids)) for c in clips_of(t)]
         else:
             found = self._find(a, ids, True)
             self._arrangement_only(found)

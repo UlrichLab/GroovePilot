@@ -8,9 +8,9 @@ import unicodedata
 from urllib.parse import unquote
 
 try:
-    from .util import L, OpError, norm, pick, same
+    from .util import L, OpError, clips_of, norm, number, pick, same
 except ImportError:  # tests load the files directly
-    from util import L, OpError, norm, pick, same
+    from util import L, OpError, clips_of, norm, number, pick, same
 
 EPS = 1e-4
 STEP = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11, "H": 11}
@@ -242,7 +242,7 @@ class Music(object):
                     raise OpError(L("In diesem Slot liegt ein Audio-Clip"))
                 continue
             start = self._beats(a["at_bar"]) if a.get("at_bar") is not None else math.floor(self.song.current_song_time / self.bar_beats() + EPS) * self.bar_beats()
-            here = next((c for c in t.arrangement_clips if c.start_time - EPS <= start < c.end_time - EPS), None)
+            here = next((c for c in clips_of(t) if c.start_time - EPS <= start < c.end_time - EPS), None)
             if here is None:
                 self._check_free(t, start, start + made[1], [], a)
             jobs.append((t, here, None, start, self._content(here, start - here.start_time) if here else None, made))
@@ -643,7 +643,7 @@ class Music(object):
             if a.get("scene") is not None:
                 slot.create_audio_clip(path)
                 return L("%s: %s in Szene %d geladen") % (t.name, title, i + 1)
-            if not a.get("overwrite") and any(c.start_time > start + EPS for c in t.arrangement_clips):
+            if not a.get("overwrite") and any(c.start_time > start + EPS for c in clips_of(t)):
                 far = self.bar_beats() * (-(-self._last_clip_end() // self.bar_beats()) + 1)  # try the length where nothing is in the way
                 probe = t.create_audio_clip(path, far)
                 size = probe.end_time - probe.start_time
@@ -927,6 +927,262 @@ class Music(object):
                 r["chains"] = {c.name: [x.name for x in c.devices] for c in d.chains}
             out.append(r)
         return out
+
+    def op_split_pads(self, a, ids):
+        """One audio track for each sound of a Drum Rack (or chain of a rack), fed by that chain. The rack stays and keeps its notes."""
+        ts = self._targets(a, ids)
+        if len(ts) != 1:
+            raise OpError(L("Bitte genau eine Spur mit Drum Rack nennen"))
+        t = ts[0]
+        rack = self._drum_rack(t) or self._rack(t, a.get("device"))
+        if getattr(rack, "can_have_drum_pads", False):
+            chains = [p.chains[0] for p in rack.drum_pads if p.chains]
+        else:
+            chains = list(rack.chains)
+        every = list(chains)
+        if a.get("chain"):
+            chains = []
+            for x in str(a["chain"]).split(","):
+                c = self._chain(t, x.strip(), rack.name)[0]
+                if c not in chains:
+                    chains.append(c)
+        if not chains:
+            raise OpError(L("In %s sind keine Sounds") % rack.name)
+        if len(chains) > 32:
+            raise OpError(L("%d Sounds sind zu viele für eigene Spuren, höchstens 32") % len(chains))
+        song, at, made = self.song, self._index(t) + 1, []
+        old, names = [c.name for c in chains], []
+        for n in old:  # "Snare Drum", "Snare Drum 2"
+            k = 1 + sum(1 for x in old[:len(names)] if norm(x) == norm(n))
+            names.append(n if k == 1 else "%s %d" % (n, k))
+        try:
+            # Live tells its inputs apart by name only, and sounds of a kit often share one: every sound has a name of its own meanwhile
+            for k, c in enumerate(chains):
+                c.name = "GP%02d" % (k + 1)
+            for k, c in enumerate(chains):
+                n = song.create_audio_track(at + len(made)) or song.tracks[at + len(made)]
+                made.append(n)
+                n.name, n.color = names[k], t.color
+
+                def tap(offered, end="| GP%02d | Post Mixer" % (k + 1)):
+                    return [x for x in offered if x.display_name.endswith(end)]
+                yield from self._listen_to(n, t, tap, L("Live gibt die einzelnen Sounds von %s nicht als Eingang frei") % rack.name)
+                n.current_monitoring_state, n.arm = 0, True
+            quiet = [x for x in t.available_output_routing_types if x.display_name.lower() == "sends only"]
+            if not quiet:
+                raise OpError(L("%s lässt sich nicht auf „Sends Only“ stellen") % t.name)
+            t.output_routing_type = quiet[0]  # otherwise everything is heard twice
+        except Exception:
+            for n in reversed(made):
+                song.delete_track(self._index(n))
+            raise
+        finally:
+            for c, n in zip(chains, old):
+                c.name = n
+        for n in made:
+            ids["N%d" % sum(1 for k in ids if k.startswith("N"))] = n
+        text = L("%d Audiospuren für %s angelegt: %s. %s selbst geht auf „Sends Only“, damit nichts doppelt klingt. Die neuen Spuren sind scharf") % (len(made), t.name, self._names(made), t.name)
+        left = [c.name for c in every if c not in chains]
+        song.view.selected_track = made[0]
+        self._wish_group([t] + made, a.get("name") or t.name, a)
+        return text + (L(". Ohne eigene Spur und deshalb jetzt stumm: %s") % ", ".join(left) if left else "")
+
+    def _listen_to(self, n, source, pick_, sorry, wait=3.0):
+        """Track n hears the one channel of the source track that pick_ finds. Live fills both lists a moment after the track is there."""
+        def sources():
+            return [x for x in n.available_input_routing_types if x.display_name == source.name or x.display_name.split("-", 1)[-1] == source.name]
+        yield from self._until(lambda: len(sources()) == 1, 3.0)
+        found = sources()
+        if len(found) != 1:
+            raise OpError(L("Live bietet %s nicht eindeutig als Eingang an") % source.name)
+        n.input_routing_type = found[0]
+        yield from self._until(lambda: len(pick_(n.available_input_routing_channels)) == 1, wait)
+        found = pick_(n.available_input_routing_channels)
+        if len(found) != 1:
+            raise OpError(sorry)
+        want = found[0].display_name
+        n.input_routing_channel = found[0]
+        yield from self._until(lambda: n.input_routing_channel.display_name == want, 1.0)
+        if n.input_routing_channel.display_name != want:
+            raise OpError(L("Live hat den Eingang von %s nicht übernommen") % n.name)
+
+    def _wish_group(self, ts, name, a):
+        """Live's interface for control surfaces cannot group. The app does it with Live's own menu command once the actions are done."""
+        if a.get("on") is not False and not any(t.group_track is not None for t in ts[:1]):
+            self._group = (list(ts), name)
+
+    def op_view(self, a, ids):
+        """How Live shows the set. What a control surface may not do goes to the app, which does it in Live's window."""
+        what, on, value, view = str(a.get("name") or ""), a.get("on") is not False, str(a.get("value") or ""), self._app.view
+        ts = self._targets(a, ids) if a.get("tracks") else []
+
+        def later(kind, rows=(), text=""):
+            self._window.append({"what": kind, "on": on, "value": value, "rows": list(rows)})
+            return text
+
+        def show(name):
+            view.show_view(name)
+            view.focus_view(name)
+        panes = {"browser": ("Browser", L("Browser")), "clip": ("Detail/Clip", L("Clip-Ansicht")), "devices": ("Detail/DeviceChain", L("Geräte-Ansicht")), "detail": ("Detail", L("Detailansicht"))}
+        if what in ("session", "arrangement"):
+            show("Session" if what == "session" else "Arranger")
+            return L("Session-Ansicht") if what == "session" else L("Arrangement-Ansicht")
+        if what in panes:
+            name, label = panes[what]
+            (view.show_view if on else view.hide_view)(name if on or what == "browser" else "Detail")
+            return (L("%s eingeblendet") if on else L("%s ausgeblendet")) % label
+        if what == "large":
+            for name in ("Browser", "Detail"):
+                (view.hide_view if on else view.show_view)(name)
+            if on:
+                later("side")
+            return L("Browser, Detailansicht und Hilfe ausgeblendet, das Set hat den ganzen Platz") if on else L("Browser und Detailansicht wieder eingeblendet")
+        if what == "groups":
+            groups = [t for t in ts or list(self.song.tracks) if t.is_foldable]
+            if not groups:
+                raise OpError(L("Hier gibt es keine Gruppe"))
+            for t in groups:
+                t.fold_state = int(on)
+            return (L("Eingeklappt: %s") if on else L("Ausgeklappt: %s")) % self._names(groups)
+        if what == "collapse":  # one line per track in the arrangement
+            for t in ts or list(self.song.tracks) + list(self.song.return_tracks) + [self.song.master_track]:
+                if not t.is_foldable:  # a collapsed group would hide its tracks
+                    t.view.is_collapsed = on
+            return L("Spuren im Arrangement eingeklappt") if on else L("Spuren im Arrangement ausgeklappt")
+        if what == "fit":
+            show("Arranger")
+            if value not in ("tracks", "song"):
+                later("fit_song")
+            if value != "song":
+                if not on:
+                    self.op_view({"name": "collapse", "on": False}, ids)
+                later("fit_tracks")
+            if not on:
+                return L("Arrangement wieder in der vorigen Größe")
+            return {"tracks": L("Alle Spuren ins Arrangement-Fenster eingepasst"), "song": L("Der ganze Song passt in die Breite")}.get(value, L("Das ganze Arrangement ist eingepasst: alle Spuren und die volle Länge"))
+        if what == "zoom":
+            if value not in ("in", "out"):
+                raise OpError(L("Hinein oder heraus zoomen?"))
+            show("Arranger")
+            for _ in range(4):
+                view.zoom_view(view.NavDirection.right if value == "in" else view.NavDirection.left, "Arranger", False)
+            return L("Hineingezoomt") if value == "in" else L("Herausgezoomt")
+        if what == "track_height":
+            if value not in ("larger", "smaller"):
+                raise OpError(L("Sollen die Spuren höher oder niedriger werden?"))
+            show("Arranger")
+            old = self.song.view.selected_track
+            for t in ts or [old]:
+                if ts:
+                    self.song.view.selected_track = t
+                for _ in range(2):
+                    view.zoom_view(view.NavDirection.down if value == "larger" else view.NavDirection.up, "Arranger", not ts)
+            self.song.view.selected_track = old
+            return L("Spuren höher") if value == "larger" else L("Spuren niedriger")
+        if what == "track_width":
+            show("Session")
+            ts = [t for t in ts or list(self.song.visible_tracks) if t in list(self.song.visible_tracks)]
+            if not ts:
+                raise OpError(L("Die Breite lässt sich nur bei sichtbaren normalen Spuren ändern"))
+            if value not in ("narrow", "normal", "wide", "fit") and number(value) is None:
+                value = "narrow"
+            return later("width", ts, {"narrow": L("Spuren schmal"), "wide": L("Spuren breit"), "normal": L("Spuren in normaler Breite"), "fit": L("Spuren so schmal, dass möglichst alle zu sehen sind")}.get(value, L("Spurbreite %s") % value))
+        parts = {"inputs": L("Ein- und Ausgänge"), "sends": L("Sends"), "returns": L("Return-Spuren"), "mixer": L("Mixer"), "overview": L("Übersicht")}
+        if what in parts:
+            return later(what, (), (L("%s eingeblendet") if on else L("%s ausgeblendet")) % parts[what])
+        if what == "fullscreen":
+            return later(what, (), L("Vollbild umgeschaltet"))
+        if what == "size":
+            return later(what, (), L("Lives Oberfläche größer") if value == "larger" else L("Lives Oberfläche auf 100 %") if value == "normal" else L("Lives Oberfläche kleiner"))
+        raise OpError(L("Diese Ansicht kenne ich nicht: %s") % what)
+
+    def op_group_tracks(self, a, ids):
+        ts = []
+        for t in self._targets(a, ids):
+            if t not in ts:
+                ts.append(t)
+        if any(t not in list(self.song.tracks) for t in ts):
+            raise OpError(L("Returns und der Main lassen sich nicht gruppieren"))
+        if any(t.group_track != ts[0].group_track for t in ts):
+            raise OpError(L("Die Spuren liegen in verschiedenen Gruppen"))
+        self._group = (ts, a.get("name") or "")
+        return L("Gruppe aus %s") % (self._names(ts) if len(ts) < 6 else L("%d Spuren") % len(ts))
+
+    @staticmethod
+    def _plug_outs(channels):
+        """The outputs of plug-ins among the channels of a track; "Pre FX", "Post FX" and "Post Mixer" are Live's own taps."""
+        own = ("pre fx", "post fx", "post mixer")
+        return [x.display_name for x in channels if x.display_name.split(" | ")[-1].lower() not in own and "-" in x.display_name]
+
+    def _device_names(self, devices):
+        out = []
+        for d in devices:
+            out.append(d.name)
+            for c in getattr(d, "chains", None) or ():
+                out += self._device_names(c.devices)
+        return out
+
+    def op_split_outputs(self, a, ids):
+        """One audio track for each output of a plug-in, fed by it. The plug-in's own track keeps its main output."""
+        ts = self._targets(a, ids)
+        if len(ts) != 1:
+            raise OpError(L("Bitte genau eine Spur mit dem Plugin nennen"))
+        t = ts[0]
+        plugs = sorted(self._device_names(t.devices), key=len, reverse=True)
+        if not plugs:
+            raise OpError(L("Auf %s ist kein Plugin") % t.name)
+        song, at, made, names = self.song, self._index(t) + 1, [], []
+
+        def short(full):
+            last = full.split(" | ")[-1]
+            plug = next((p for p in plugs if last.endswith("-" + p)), None)
+            return last[:-len(plug) - 1] if plug else last.rsplit("-", 1)[0]
+        try:
+            n = song.create_audio_track(at) or song.tracks[at]
+            made.append(n)
+            sorry = L("%s bietet Live keine einzelnen Ausgänge an. Bei manchen Plugins müssen sie erst im Plugin selbst eingeschaltet werden") % t.name
+            seen = []
+
+            def ready(offered):  # a plug-in that was just loaded names its outputs a little later: wait until the list rests
+                now = self._plug_outs(offered)
+                seen.append(now)
+                rests = len(seen) > 8 and all(x == now for x in seen[-8:])
+                return [x for x in offered if x.display_name == now[0]][:1] if now and rests else []
+            yield from self._listen_to(n, t, ready, sorry, 12.0)
+            outs = self._plug_outs(n.available_input_routing_channels)
+            if a.get("device"):
+                outs = [x for x in outs if norm(a["device"]) in norm(x.split("-", 1)[-1]) or norm(a["device"]) in norm(x)]
+            if a.get("chain"):
+                want = [x.strip() for x in str(a["chain"]).split(",") if x.strip()]
+                every, outs = outs, []
+                for w in want:
+                    hit = [x for x in every if norm(short(x)) == norm(w)]
+                    if len(hit) != 1:
+                        raise OpError(L("%s '%s' nicht gefunden. Vorhanden: %s") % (L("Ausgang"), w, ", ".join(short(x) for x in every)))
+                    outs += [hit[0]] if hit[0] not in outs else []
+            if not outs:
+                raise OpError(sorry)
+            if len(set(outs)) != len(outs):
+                raise OpError(L("Mehrere Ausgänge von %s heißen gleich, ich kann sie nicht unterscheiden") % t.name)
+            if len(outs) > 32:
+                raise OpError(L("%d Ausgänge sind zu viele für eigene Spuren, höchstens 32. Nenn mir die gewünschten, zum Beispiel %s") % (len(outs), ", ".join(short(x) for x in outs[:3])))
+            for k, out in enumerate(outs):
+                if k:
+                    n = song.create_audio_track(at + k) or song.tracks[at + k]
+                    made.append(n)
+                n = made[k]
+                n.name, n.color = short(out), t.color
+                yield from self._listen_to(n, t, lambda offered, out=out: [x for x in offered if x.display_name == out], sorry)
+                n.current_monitoring_state, n.arm = 0, True
+        except Exception:
+            for n in reversed(made):
+                song.delete_track(self._index(n))
+            raise
+        for n in made:
+            ids["N%d" % sum(1 for k in ids if k.startswith("N"))] = n
+        song.view.selected_track = made[0]
+        self._wish_group([t] + made, a.get("name") or t.name, a)
+        return L("%d Audiospuren für die Ausgänge von %s angelegt: %s. Die neuen Spuren sind scharf. %s behält den Hauptausgang; klingt etwas doppelt, zieh dort den Fader herunter") % (len(made), t.name, self._names(made), t.name)
 
     def op_edit_chain(self, a, ids):
         out = []

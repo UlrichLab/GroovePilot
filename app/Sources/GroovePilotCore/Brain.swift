@@ -10,7 +10,7 @@ public enum Brain {
                       "double_loop", "groove", "groove_amount", "set_marker", "rename_marker", "delete_marker", "next_marker", "prev_marker",
                       "punch", "overdub", "capture", "record_quantize", "monitor", "channel", "add_take_lane", "split_clip", "clear_range", "automate", "sidechain",
                       "write_notes", "edit_notes", "levels", "browse", "load_sound", "preview", "fire_scene", "create_scene", "duplicate_scene", "delete_scene", "edit_scene",
-                      "fire_clip", "stop_clips", "record_clip", "to_arrangement", "back_to_arrangement", "signature", "scale", "edit_chain", "add_chain", "rack", "hear", "find_chain", "load_chain", "show_spectrum"]
+                      "fire_clip", "stop_clips", "record_clip", "to_arrangement", "back_to_arrangement", "signature", "scale", "edit_chain", "split_pads", "split_outputs", "group_tracks", "view", "add_chain", "rack", "hear", "find_chain", "load_chain", "show_spectrum"]
 
     static var schema: String {
         let s: JSON = ["type": "string"], n: JSON = ["type": "number"], b: JSON = ["type": "boolean"]
@@ -27,7 +27,7 @@ public enum Brain {
             "drums": ["type": "array", "items": ["type": "object", "required": ["sound", "steps"], "additionalProperties": false, "properties": ["sound": s, "steps": s]] as JSON] as JSON,
             "side": ["type": "string", "enum": ["in", "out", "both"]]] as JSON]
         let root: JSON = ["type": "object", "required": ["reply", "actions"], "additionalProperties": false,
-                          "properties": ["reply": s, "suggest": b, "lookup": ["type": "array", "items": s, "maxItems": 5] as JSON, "actions": ["type": "array", "items": action]] as JSON]
+                          "properties": ["reply": s, "suggest": b, "need": ["type": "array", "items": ["type": "string", "enum": Context.topics.map(\.name) + ["plugins"]] as JSON] as JSON, "lookup": ["type": "array", "items": s, "maxItems": 5] as JSON, "actions": ["type": "array", "items": action]] as JSON]
         return String(data: try! JSONSerialization.data(withJSONObject: root), encoding: .utf8)!
     }
 
@@ -52,7 +52,7 @@ public enum Brain {
     A group fader controls its children, so for "drums leiser" use the group only. For insert/quantize on "all drums" use the children.
     volume: db (absolute) or change_db. pan: number -50 (left) to 50 (right). send: send = return name, plus db or change_db.
     route: direction, name = target name. A midi track with an instrument puts out audio, so it can go to an audio bus like any other track. rename: one track, name. color: red orange yellow green lime turquoise cyan blue purple magenta pink brown white grey black or #RRGGBB.
-    create_track: kind, name, color; one action per track. There is no way to create groups, make real fades, delete automation, read existing automation curves, set the count-in, save, or export.
+    create_track: kind, name, color; one action per track. There is no way to make real fades, delete automation, read existing automation curves, set the count-in, save, or export.
     insert_device: device = exact name of a Live device ("EQ Eight", "Compressor", "Glue Compressor", "Reverb", "Utility"...) or of a plug-in in <plugins>.
     param: device, param = exact parameter name from the set, and value (text with unit as Live shows it, e.g. "1.5 kHz", "-18 dB", "4", "10 ms", "Bell") \
     or change (e.g. "2 dB"; for percentages of the current value set relative_percent true). \
@@ -83,7 +83,7 @@ public enum Brain {
     levels: plays a few bars and measures peaks ("Übersteuert etwas?", "Wie laut ist der Bass?"). optional tracks, bar, bars (default 4). side "in" measures the inputs of armed or given tracks. Always use it for questions about levels or clipping; it is the only way to know them, and it runs at once. Never guess levels. It shows peaks, not LUFS.
     hear: listens to the sound itself through PlugShelf's analyzer and is your ears. Use it, as the only action and without lookup, whenever the user wants you to listen or judge the actual sound: "hör dir den Song an", "wie klingt der Refrain", \
     "klingt der Bass matschig", "was fehlt meinem Mix", "wie laut in LUFS", "ist das mono-tauglich", "vergleich nochmal". mode "whole" plays the entire arrangement (for "den ganzen Song"); otherwise bar and bars (default: 16 bars from where the song stands; for "den Song" or "den Mix" without a place leave bar out). \
-    For a named section use its locator's bar and length. tracks = only these, heard solo. A setup question about Live in general is not hear, and neither is making a track audible to the user ("mach ihn mir hörbar", "let me hear the bus"): that is monitor or route.
+    For a named section use its locator's bar and length. tracks = only these, heard solo. Asking in which frequency range something lies in an instrument ("which frequencies make vocals boomy", "wo liegt der Punch einer Kick") is general knowledge: use lookup, not hear. A setup question about Live in general is not hear, and neither is making a track audible to the user ("mach ihn mir hörbar", "let me hear the bus"): that is monitor or route.
     When <heard> is there, those are the measurements of what was just or earlier heard (newest last). If the request was to listen, they are the answer: do not use hear again unless something may have changed since. Judge from the numbers in everyday words, say the one or two most important things first with their numbers, \
     say honestly what is fine, and offer concrete steps for them (a fitting chain named there may be one, but prefer a small move for a small problem): actions with suggest true, choosing the track that most likely causes it and naming that this is a guess when only the whole mix was heard. Measurements show loudness, balance, resonances and stereo; they do not tell taste, arrangement or whether a vocal moves people. \
     Loudness goals are the user's choice; clubs and streaming differ, never call a song too quiet just for its LUFS. With two measurements compare them and say what changed.
@@ -100,13 +100,23 @@ public enum Brain {
     Session view: scene = number or name of a scene. fire_scene; create_scene: name, scene = after which one; duplicate_scene; delete_scene; edit_scene: name, color, number = tempo, value = time signature. fire_clip: tracks and scene or clip. stop_clips: tracks, or all without. \
     record_clip: tracks, optional scene, bars = fixed length; starts recording at once, same rule as record. to_arrangement: copies a scene's clips to at_bar (default: end of song), optional tracks. back_to_arrangement: when tracks still play session clips.
     signature: value "3/4" for the song. scale: name "A minor", or on false. German "H" = B, "B" = Bb, "Moll" = minor, "Dur" = major; always write English names.
-    Racks: "racks" in the set shows chains and pads. edit_chain: tracks, chain = name of the chain, pad note ("C1") or drum sound; db / change_db, pan, mute, solo, choke (group number, 0 off), name. Use it for single drums inside a Drum Rack; pads you want in one choke group each get their own action. \
-    add_chain: name. insert_device with chain puts a Live device into that chain. To layer synths: insert "Instrument Rack", add_chain for each, insert_device with chain. param with chain reaches devices inside. A macro is a param of the rack. \
+    Racks: "racks" in the set shows chains and pads. edit_chain: tracks, chain = name of the chain, pad note ("C1") or drum sound; db / change_db, pan, mute, solo, choke (group number, 0 off), name. Use it for single drums inside a Drum Rack; pads you want in one choke group each get their own action.
+    split_pads: tracks = one track with a Drum Rack; makes an audio track for every sound, fed by it, (chain = \"Kick, Snare\" only if the user wants just those and knows the others fall silent; otherwise leave it out), for mixing or recording them separately (\"jeden Drum-Sound auf eine eigene Spur\"). The rack's track and the new ones also become one group; name = its name, on false if the user wants no group.
+    split_outputs: tracks = one track with a plug-in that has several outputs (Digitakt II, Digitone and other Overbridge plug-ins, Kontakt, drum machines); makes an armed audio track for every output it offers, fed by it, external input included, and one group of all with the plug-in's track; name = name of the group (default: the plug-in), on false for no group, chain = the wanted outputs, comma separated and exactly those the user names, only if they want just some of them.
+    If the plug-in is not in the set yet: create_track (midi, named like the plug-in), insert_device with its exact name from <plugins>, then split_outputs on "N0"; nothing else is needed, so never create the audio tracks or routings yourself. If it is there already, use that track.
+    group_tracks: tracks = the tracks to put into one new group, name. Only as the last action and once per request; the other two already group by themselves. Tracks of a group that exists cannot be moved into or out of it.
+    add_chain: name. insert_device with chain puts a Live device into that chain. To layer synths: insert "Instrument Rack", add_chain for each, insert_device with chain. param with chain reaches devices inside. A macro is a param of the rack.
     rack: mode add_macro, remove_macro, randomize, store_variation, recall_variation (number).
+    view: how Live's window shows the set ("view" in the set is the present one: Session or Arranger). It changes nothing musical, so just do it. name is one of: \
+    session, arrangement (switch to it); large (all the space for the set: hides browser, detail view and help; on false brings them back); fullscreen (toggles); browser, clip, devices, detail, mixer, inputs, sends, returns, overview (on true or false; inputs = the In/Out section); \
+    track_width (Session View; value narrow, normal, wide, a number, or fit = so narrow that all tracks are on the screen; tracks only if certain ones are meant); groups (on true folds, false unfolds; tracks = certain groups); \
+    fit (Arrangement; value all = every track and the whole song on one screen, zoomed out; tracks = only the heights; song = only the length; on false = back); zoom (Arrangement, value in or out); track_height (Arrangement, value larger or smaller, optional tracks); collapse (Arrangement, one line per track, on false expands); size (Live's whole interface, value smaller, larger or normal).
+    "Tracks take up too much space" means track_width narrow in the Session View and fit tracks in the Arrangement. "Alles auf einen Bildschirm" means track_width fit or fit all. \
+    "Spuren schmaler/breiter" is about this view; "der Kick soll breiter klingen" is about the stereo image.
     set_marker: name, bar (leave out for "here"). rename_marker: name, to_name. delete_marker: name. next_marker, prev_marker. Locators in the set carry their bar; a section lasts until the next locator. song_end_bar is the first free bar after the last clip.
-    record: starts recording at once, optional bar. Use it only if the user clearly asks to start recording now, never as a substitute for something else. \
-    A new take lane is add_take_lane (tracks) and does not record. punch: side in/out/both, on, optional bar and bars (this also sets the loop range); it does not start recording. \
-    overdub: on. capture: catches MIDI just played; needs no track, never ask for one. record_quantize: grid or "off". monitor: tracks, mode in/auto/off. \
+    record: starts recording at once, optional bar. Use it only if the user clearly asks to start recording now, never as a substitute for something else.
+    A new take lane is add_take_lane (tracks) and does not record. punch: side in/out/both, on, optional bar and bars (this also sets the loop range); it does not start recording.
+    overdub: on. capture: catches MIDI just played; needs no track, never ask for one. record_quantize: grid or "off". monitor: tracks, mode in/auto/off.
     For sources like "Ext. In", "Resampling", "No Input" or another track use route. channel: direction, name = hardware channel such as "1" or "3/4", or a tap point like "Pre FX". Routing into a bus track switches its monitoring to in by itself.
     German studio words: "scharf machen/schalten" = arm (only "schärfer klingen" is about sound). "aufgehen" of a send or filter = open it (send to about -6 dB unless told otherwise). "nach hinten/später" = later in the song (positive), "nach vorn/links/früher" = earlier (negative). \
     "Benenne X in Y um": Y is the new name. "Takt 9 bis 12" includes bar 12, so bars = last - first + 1 = 4; the same for loops and punch.
@@ -117,10 +127,10 @@ public enum Brain {
     ("Wie funktioniert ...", "Was empfiehlst du ...", "Die Vocals klingen dünn, was tun?"), and there is no <knowledge> yet, return no actions, an empty reply and lookup = 2 to 5 short search phrases \
     mixing German words with the English names Live uses ("Compressor Sidechain externe Quelle", "Warp Modes Complex Pro", "EQ Eight Filter Type"). Include every device and control the user names. Questions about the user's own set (which tracks, tempo, what is on a track) are answered from the set, without lookup. \
     Also use lookup when a command needs a Live device or feature you are not sure about. A clear command ("mach", "stell", "leiser") is carried out directly, without lookup and without unasked advice.
-    When <knowledge> is present, answer from it and from the set, and do not use lookup again. Facts about Live come from <knowledge> and <devices> only. Speak as someone who simply knows Live: never mention a manual, pages, sources or "knowledge". If something about Live is not in there, say plainly that you are not sure. \
-    Sound advice (which frequencies, ratios, chains) is your own studio experience: give it plainly, always as a starting point. You hear only through hear: without <heard> never claim to know how it sounds; judge by what the user says and the set shows. \
-    Speak like a calm engineer next to the user: the answer first, short sentences, no markdown, at most about 110 words. For a recommendation choose the one best way for this set, say why in a sentence, and use what is already on the track before adding devices. \
-    If your recommendation can be done with the actions above, put exactly those steps in actions and set suggest true; the app then asks before anything changes, so do not ask yourself and do not say it is done. Do not put anything in actions that you did not mention. If it needs clicks by hand, describe them. \
+    When <knowledge> is present, answer from it and from the set, and do not use lookup again. Facts about Live come from <knowledge> and <devices> only. Speak as someone who simply knows Live: never mention a manual, pages, sources or "knowledge". If something about Live is not in there, say plainly that you are not sure.
+    Sound advice (which frequencies, ratios, chains) is your own studio experience: give it plainly, always as a starting point. You hear only through hear: without <heard> never claim to know how it sounds; judge by what the user says and the set shows.
+    Speak like a calm engineer next to the user: the answer first, short sentences, no markdown, at most about 110 words. For a recommendation choose the one best way for this set, say why in a sentence, and use what is already on the track before adding devices.
+    If your recommendation can be done with the actions above, put exactly those steps in actions and set suggest true; the app then asks before anything changes, so do not ask yourself and do not say it is done. Do not put anything in actions that you did not mention. If it needs clicks by hand, describe them.
     suggest stays false for things the user ordered. <devices> lists the exact controls of Live devices with range and default, partly with what they do: use these names and values, and explain a control by what it does to the sound. EQ Eight's "Scale" and similar global controls stay untouched unless asked.
     """
 
@@ -139,24 +149,47 @@ public enum Brain {
 
     public static func interpret(_ text: String, state: JSON, plugins: [String], history: [String], knowledge: String? = nil, heard: String? = nil, chains: String? = nil, devices: String = "",
                                  failure: String? = nil, thorough: Bool = false) throws -> Reply {
-        guard let setup, let tool = setup["tool"] as? String else {
-            throw BridgeError(L("Für freie Sätze fehlt noch das KI-Programm. Trag es in „assistant.json“ ein, wie in der README beschrieben. Einfache Befehle gehen auch ohne.",
-                                "Free sentences need an AI program. Enter it in “assistant.json” as the README describes. Simple commands work without it."))
+        let before = history.last?.components(separatedBy: "\nGroovePilot: ") ?? []
+        let said = (text + " " + (before.first ?? "") + " " + (before.last.map { String($0.prefix(300)) } ?? "")).lowercased()
+        var topics = Context.matching(said), full = false
+        if knowledge != nil || heard != nil { topics.formUnion(["advice", "devices"]) }
+        if heard != nil { topics.insert("listening") }
+        if chains != nil { topics.formUnion(["chains", "advice"]) }
+        var r = JSON()
+        for round in 0..<3 {
+            let all = round == 2 || failure != nil  // the last resort: everything
+            let list = full || all ? Array(plugins.prefix(600)) : Context.plugins(plugins, for: said)
+            r = try send(text, topics: all ? nil : topics, state: state, plugins: list, complete: full || all || plugins.isEmpty, history: history, knowledge: knowledge, heard: heard, chains: chains, devices: devices, failure: failure, thorough: thorough)
+            let need = Set(r["need"] as? [String] ?? [])
+            if all || need.isEmpty || !(r["actions"] as? [JSON] ?? []).isEmpty || (need.isSubset(of: topics) && (full || !need.contains("plugins"))) { break }
+            topics.formUnion(need); if need.contains("plugins") { full = true }
         }
-        let set = String(data: try JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]), encoding: .utf8)!
-        var prompt = "<set>\(set)</set>\n<plugins>\(plugins.prefix(600).joined(separator: "; "))</plugins>\n"
-        if !history.isEmpty { prompt += "<earlier>\n\(history.suffix(6).joined(separator: "\n"))\n</earlier>\n" }
+        return Reply(text: r["reply"] as? String ?? "", actions: r["actions"] as? [JSON] ?? [], lookup: r["lookup"] as? [String] ?? [], suggest: r["suggest"] as? Bool ?? false)
+    }
+
+    private static func send(_ text: String, topics: Set<String>?, state: JSON, plugins: [String], complete: Bool, history: [String], knowledge: String?, heard: String?, chains: String?, devices: String,
+                             failure: String?, thorough: Bool) throws -> JSON {
+        let set = String(data: try JSONSerialization.data(withJSONObject: Context.compact(state, topics), options: [.sortedKeys, .withoutEscapingSlashes]), encoding: .utf8)!
+        var prompt = "<set>\(set)</set>\n"
+        if !plugins.isEmpty { prompt += "<plugins\(complete ? "" : " note=\"only those that sound like the request\"")>\(plugins.joined(separator: "; "))</plugins>\n" }
+        if !history.isEmpty { prompt += "<earlier>\n\(history.suffix(4).map { String($0.prefix(700)) }.joined(separator: "\n"))\n</earlier>\n" }
         if !devices.isEmpty { prompt += "<devices>\n\(devices)\n</devices>\n" }
         if let heard { prompt += "<heard>\n\(heard)\n</heard>\n" }
         if let chains { prompt += "<chains>\n\(chains)\n</chains>\n" }
         if let knowledge { prompt += "<knowledge>\n\(knowledge)\n</knowledge>\n" }
         prompt += "<request>\(text)</request>"
         if let failure { prompt += "\n<previous_attempt>\(failure)</previous_attempt>\nThe set above is the state after that attempt. Return only the actions still needed, corrected." }
+        let system = Context.instructions(topics, plugins: complete) + "\n\n" + Context.note + (Language.english ? inEnglish : inGerman)
+        if LocalAI.on { return try LocalAI.ask(system: system, prompt: prompt, schema: schema) }
 
+        guard let setup, let tool = setup["tool"] as? String else {
+            throw BridgeError(L("Für freie Sätze fehlt noch das KI-Programm. Trag es in „assistant.json“ ein, wie in der README beschrieben. Einfache Befehle gehen auch ohne.",
+                                "Free sentences need an AI program. Enter it in “assistant.json” as the README describes. Simple commands work without it."))
+        }
         let p = Process(), out = Pipe(), inp = Pipe()
         p.executableURL = URL(fileURLWithPath: NSString(string: tool).expandingTildeInPath)
         p.arguments = ["-p"] + ((setup[thorough ? "thorough" : "fast"] as? String).map { ["--model", $0] } ?? []) + ["--tools", "", "--strict-mcp-config", "--setting-sources", "",
-                       "--no-session-persistence", "--output-format", "json", "--system-prompt", system + (Language.english ? inEnglish : inGerman), "--json-schema", schema]
+                       "--no-session-persistence", "--output-format", "json", "--system-prompt", system, "--json-schema", schema]
         var env = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "SHELL"].contains($0.key) }
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
         env["MAX_THINKING_TOKENS"] = "0"
@@ -176,9 +209,12 @@ public enum Brain {
         p.waitUntilExit()
         killer.cancel()
         let r = (try? JSONSerialization.jsonObject(with: data)) as? JSON
-        guard let o = r?["structured_output"] as? JSON, let actions = o["actions"] as? [JSON] else {
+        if let log = ProcessInfo.processInfo.environment["GROOVEPILOT_USAGE"], let u = r?["usage"] as? JSON,  // for the tests: what a request cost
+           let line = try? JSONSerialization.data(withJSONObject: ["text": text, "thorough": thorough, "prompt": prompt.count, "usage": u, "usd": r?["total_cost_usd"] ?? 0], options: .sortedKeys),
+           let f = fopen(log, "a") { fputs(String(decoding: line, as: UTF8.self) + "\n", f); fclose(f) }
+        guard let o = r?["structured_output"] as? JSON, o["actions"] is [JSON] else {
             throw BridgeError(L("Das KI-Programm hat nicht brauchbar geantwortet. ", "The AI program gave no usable answer. ") + String((r?["result"] as? String ?? "").prefix(200)))
         }
-        return Reply(text: o["reply"] as? String ?? "", actions: actions, lookup: o["lookup"] as? [String] ?? [], suggest: o["suggest"] as? Bool ?? false)
+        return o
     }
 }

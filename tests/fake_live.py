@@ -142,21 +142,33 @@ class Track(object):
         for d in devices: self.insert_device(d)
         self.mixer_device = Obj(volume=Param("Track Volume", .85, show=db), panning=Param("Track Panning", 0., -1., 1., show=lambda v: "C"),
                                 sends=[Param("Send", 0., show=db) for _ in range(2)])
-        self.arrangement_clips = [Clip(name + " clip", kind == "audio")] if kind in ("audio", "midi") else []
+        self._clips = [Clip(name + " clip", kind == "audio")] if kind in ("audio", "midi") else None
         self.clip_slots = [Slot() for _ in range(4)]
         self.has_audio_output, self.has_audio_input = True, kind == "audio"
         self.output_meter_left = self.output_meter_right = self.input_meter_left = self.input_meter_right = .85
         self.current_monitoring_state, self.take_lanes = 1, []
+        self.view = Obj(is_collapsed=False)
         self.available_input_routing_types = [Obj(display_name=n) for n in ("All Ins", "Ext. In", "No Input")]
         self.input_routing_type = self.available_input_routing_types[0]
         self.available_output_routing_types = [Obj(display_name=n) for n in ("Main", "Sends Only", "DRUMS")]
         self.output_routing_type = self.available_output_routing_types[0]
+    @property
+    def arrangement_clips(self):
+        if self._clips is None: raise RuntimeError("Main, Group and Return Tracks have no arrangement clips")
+        return self._clips
+    @arrangement_clips.setter
+    def arrangement_clips(self, v): self._clips = v
     def insert_device(self, name):
         if name not in DEVICES: raise RuntimeError("unknown device")
         self.devices.append(device(name))
     def delete_device(self, i): del self.devices[i]
     @property
     def available_input_routing_channels(self):
+        source = next((t for t in self._song.tracks if t.name == self.input_routing_type.display_name), None)
+        if source is not None:
+            chains = ["%s | %s | %s" % (d.name, x, p) for d in source.devices for c in getattr(d, "chains", []) for x in (c.name, c.name + " | " + c.name + " | Sample") for p in ("Pre FX", "Post FX", "Post Mixer")]
+            chains += ["%s-%s" % (o, d.name) for d in source.devices for o in getattr(d, "outs", ())]
+            return [Obj(display_name=n) for n in ["Pre FX", "Post FX", "Post Mixer"] + (chains if self._song.taps else [])]
         return [Obj(display_name=n) for n in (("1", "2", "3", "4", "1/2", "3/4") if self.input_routing_type.display_name == "Ext. In" else ("All Channels",))]
     def create_take_lane(self): self.take_lanes.append(Obj(name="Take"))
     def _clear(self, s, e):
@@ -199,7 +211,7 @@ class Song(object):
         elif self.is_playing: self._pos += self.tempo / 60 * .02
         if not self.is_playing:
             for p in Param.all: p.follow(self._pos)
-    last_event_time = property(lambda s: max([c.end_time for t in s.tracks for c in t.arrangement_clips] or [0]))
+    last_event_time = property(lambda s: max([c.end_time for t in s.tracks for c in (t._clips or [])] or [0]))
     can_jump_to_next_cue = property(lambda s: any(c.time > s._pos for c in s.cue_points))
     can_jump_to_prev_cue = property(lambda s: any(c.time < s._pos for c in s.cue_points))
     def jump_to_next_cue(self): self._next = min(c.time for c in self.cue_points if c.time > self._pos)
@@ -239,8 +251,13 @@ class Song(object):
     def end_undo_step(self): self.open_steps -= 1
     def undo(self): self.undos += 1
     def redo(self): self.undos -= 1
-    def _new(self, kind, lst): lst.append(Track(self, "New", kind)); return lst[-1]
-    def create_audio_track(self, i): return self._new("audio", self.tracks)
+    visible_tracks = property(lambda s: [t for t in s.tracks if t.group_track is None or not getattr(t.group_track, "fold_state", 0)])
+    taps = True  # whether chains of racks are offered as inputs
+    def _new(self, kind, lst, i=-1):
+        t = Track(self, "New", kind); lst.insert(len(lst) if i < 0 else i, t)
+        t.available_input_routing_types = t.available_input_routing_types + [Obj(display_name=x.name) for x in self.tracks if x is not t]
+        return t
+    def create_audio_track(self, i): return self._new("audio", self.tracks, i)
     def create_midi_track(self, i): return self._new("midi", self.tracks)
     def create_return_track(self): return self._new("return", self.return_tracks)
     def delete_track(self, i): del self.tracks[i]
@@ -249,6 +266,9 @@ class Song(object):
     def continue_playing(self): self.is_playing, self._pos, self._next = True, self.stopped_at, None
     def start_playing(self): self.is_playing, self._pos, self._next = True, self.start_time, None
     def stop_playing(self): self.is_playing, self.stopped_at = False, self._pos
+
+
+OUTS = {"Digitakt II": ["Track %d" % i for i in range(1, 17)] + ["Input"], "Digitone": ["Track %d" % i for i in range(1, 5)] + ["Input"]}  # as Live lists them
 
 
 class Browser(object):
@@ -271,16 +291,27 @@ class Browser(object):
             if rack and rack.view.selected_drum_pad: rack.view.selected_drum_pad.chains[:] = [Chain(name, "Simpler")]; rack.view.selected_drum_pad = None; return
             d = device("Simpler"); d.name = name; d.sample = Obj(file_path="/x/" + item.name); t.devices.append(d); return
         d = device(name); d.name = name
+        if name in OUTS: d.outs = OUTS[name]
         if item.name.endswith(".adg"): t.devices = [x for x in t.devices if x.name in ("EQ Eight", "Compressor", "Utility", "Saturator", "Auto Filter", "Auto Pan")]; t.devices.insert(0, d)
         else: t.devices.append(d)
     def preview_item(self, item): self.previewed = item.name
     def stop_preview(self): self.previewed = None
 
 
+class View(object):
+    NavDirection = Obj(up=0, down=1, left=2, right=3)
+    def __init__(self): self.shown, self.focused_document_view, self.zooms = {"Browser", "Detail"}, "Session", []
+    def show_view(self, n): self.shown.add(n)
+    def hide_view(self, n): self.shown.discard(n)
+    def focus_view(self, n):
+        if n in ("Session", "Arranger"): self.focused_document_view = n
+    def zoom_view(self, d, n, all_): self.zooms.append((d, all_))
+
+
 def make():
     from ops import Engine
     song = Song()
-    e = Engine(lambda: song, Obj(browser=Browser(song)))
+    e = Engine(lambda: song, Obj(browser=Browser(song), view=View()))
     e.index_plugins_step(1); e.index_plugins_step(1)
     return song, e
 

@@ -1,0 +1,6 @@
+Leg mir das Digitakt 2 an, mit allen Ausgängen auf eigenen Spuren, und mach eine Gruppe daraus => 17 Audiospuren für die Ausgänge && Track 16, Input && Gruppieren ging nicht: simulated set
+Lade Digitakt II auf eine neue Spur und erstelle für jeden Ausgang und den External In eine Audiospur => 17 Audiospuren für die Ausgänge
+Ich brauche vom Digitone nur Track 1 und Track 2 auf eigenen Spuren, Digitone ist noch nicht geladen => 2 Audiospuren für die Ausgänge && Track 1, Track 2 && !Input
+Mach aus Gitarre L und Gitarre R eine Gruppe namens Gitarren => Gruppe aus Gitarre L, Gitarre R && Gruppieren ging nicht: simulated set
+Leg jeden Drum-Sound vom Drumkit auf eine eigene Audiospur, aber ohne Gruppe => 5 Audiospuren für Drumkit && !Gruppieren
+Neue Audiospur Shaker und neue Audiospur Tamburin, beide in eine Gruppe Perc => Shaker && Tamburin && Gruppe aus

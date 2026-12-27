@@ -23,15 +23,16 @@ something in Live works, or ask for advice on your sound.
 | Area | What you can ask for |
 | --- | --- |
 | **Mixing** | Volume, pan, sends, mute, solo, arm, routing, colors, names |
-| **Tracks** | Create audio, MIDI and return tracks, duplicate, delete, select |
-| **Devices and plug-ins** | Insert Live's devices and installed VST/AU plug-ins, set any parameter Live shows, switch devices on and off, choose a sidechain source |
+| **Tracks** | Create audio, MIDI and return tracks, duplicate, delete, select, put tracks into a group |
+| **Devices and plug-ins** | Insert Live's devices and installed VST/AU plug-ins, set any parameter Live shows, switch devices on and off, choose a sidechain source, an audio track for every output of a plug-in (Digitakt, Kontakt …), all in one group |
 | **Clips** | Move, copy, cut, clear ranges, loop, warp, rename, transpose, quantize, clip gain, groove |
 | **Automation** | Write volume, pan, send and parameter automation: fades, filter sweeps, throws |
 | **MIDI** | Write chords, bass lines, melodies and drum patterns; change velocity, length, legato, humanize, fit to a scale |
 | **Sounds** | Search your browser for presets, kits and samples, preview and load them, step to the next one |
 | **Session View** | Launch, create, copy and edit scenes, record clips, copy a scene into the arrangement |
-| **Racks** | Chains, macros and variations, single pads of a Drum Rack, choke groups |
+| **Racks** | Chains, macros and variations, single pads of a Drum Rack, an audio track for every drum sound, choke groups |
 | **Recording** | Record, punch in and out, overdub, capture MIDI, monitoring, take lanes |
+| **Views** | Switch between Session and Arrangement, make tracks narrower or wider, fit all tracks or the whole song on one screen, zoom, fold groups, show and hide browser, detail view and mixer sections |
 | **Navigation** | Tempo, time signature, scale, loop, markers, metronome, undo and redo |
 | **Levels** | Plays a few bars and tells you the peaks and what is clipping |
 | **Listening** | Together with [PlugShelf](https://github.com/UlrichLab/PlugShelf): loudness in LUFS, true peak, tonal balance, stereo width and resonances, for the whole mix or a single track, with suggestions |
@@ -96,6 +97,14 @@ offer the same options: `-p`, `--model`, `--tools`, `--strict-mcp-config`, `--se
 standard input and expects the answer in the field `structured_output`. For another program, adapt
 [`Brain.swift`](app/Sources/GroovePilotCore/Brain.swift).
 
+**It needs the AI less and less.** A sentence the AI has understood once, such as “bring the snare back a little”, is remembered on your Mac and works
+at once from then on, for other tracks too. Say “undo” right after a sentence and it is forgotten again. For everything else the AI only gets the
+instructions and names that fit the request.
+
+**Local instead of online (experimental):** with [Ollama](https://ollama.com) and a model installed, choose **Local on this Mac** under the gear. Then nothing
+leaves your Mac. GroovePilot takes the largest model that needs at most a quarter of your memory. Local models understand less, and beside a
+large set they can be slow.
+
 ## Using it
 
 - **Speak:** hold <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>, talk, let go. A short tap keeps listening until the next tap. It
@@ -128,12 +137,17 @@ Still, save your set before you let any tool change it.
 - **Free sentences** go through the AI program you set up, usually to its provider's servers. What is sent: your sentence and
   the last few messages, names of tracks, clips, devices, plug-ins, scenes and pads, parameter values, for some requests MIDI
   notes, for listening the measured numbers, and matching built-in articles.
+- With the local AI all of this stays on your Mac.
+- Learned sentences are in `~/Library/Application Support/GroovePilot/learned.json`. Delete the file to start afresh.
 - PlugShelf passes on measurements only, no sound. Names, purposes and plug-ins of matching chains can be part of what is sent.
 
 ## Limits
 
-- Live's interface for control surfaces does not allow everything. GroovePilot cannot save or export the set, group or freeze
+- Live's interface for control surfaces does not allow everything. GroovePilot cannot save or export the set, freeze
   tracks, make real clip fades, or read and delete existing automation.
+- Grouping, track width, fitting the arrangement and the sections of the mixer go through Live's own window. macOS asks once whether
+  GroovePilot may do that: System Settings → Privacy & Security → Accessibility. Everything else works without it. After an update
+  you may have to switch it off and on again. For the width, Live comes to the front and the pointer is borrowed for a moment.
 - It only reaches plug-in parameters that the plug-in shows in Live. Some need **Configure** in Live first.
 - The level check reads Live's peak meters, which end at +6 dB. For LUFS and true peak it needs PlugShelf.
 - Suggestions come from an AI and from measurements. They are a starting point, your ears decide. A detected key is only an
@@ -161,7 +175,7 @@ Apple silicon and Intel; it needs Xcode.
 
 | Path | Purpose |
 | --- | --- |
-| `app/` | The Mac app in Swift: window, speech, instant commands (`Parser.swift`), language model (`Brain.swift`), PlugShelf (`Ears.swift` for listening, `Chains.swift` for chains and frequencies) |
+| `app/` | The Mac app in Swift: window, speech, instant commands (`Parser.swift`), learned sentences (`Habits.swift`), AI (`Brain.swift`, `Context.swift`, `LocalAI.swift`), PlugShelf (`Ears.swift` for listening, `Chains.swift` for chains and frequencies) |
 | `ableton/GroovePilot/` | The control surface in Python that runs inside Live |
 | `knowledge/` | Built-in articles about Live and its controls |
 | `tests/` | Tests with a simulated Live, and whole sentences through the real app |

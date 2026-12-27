@@ -84,3 +84,11 @@ def pick(items, name, label, key=lambda x: x.name):
 def same(a, b):
     """Live hands out new wrappers for the same object, so compare with ==."""
     return a is b or a == b
+
+
+def clips_of(t):
+    """Arrangement clips of a track. Live raises an error for group, return and main tracks instead of an empty list."""
+    try:
+        return list(t.arrangement_clips)
+    except (AttributeError, RuntimeError):
+        return []

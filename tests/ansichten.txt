@@ -1,0 +1,8 @@
+Die Spuren in der Session View brauchen zu viel Platz, mach sie schmaler => Spuren schmal && In Lives Fenster ging es nicht: simulated set
+Zeig mir im Arrangement alle Spuren auf einem Bildschirm => eingepasst
+Zoom im Arrangement etwas heraus => Herausgezoomt
+Wechsel in die Session-Ansicht und blende den Browser aus => Session-Ansicht && Browser ausgeblendet
+Klapp die Drums-Gruppe ein => Eingeklappt: DRUMS
+Zeig nur die Spuren Kick und Snare in der Session breiter an => Spuren breit
+Blende im Mixer die Sends aus => Sends ausgeblendet
+Ich brauche mehr Platz, zeig nur noch das Set => ausgeblendet

@@ -5,9 +5,9 @@ example after moving the playhead) and returns its result text."""
 import time
 
 try:
-    from .util import L, OpError, pick, same
+    from .util import L, OpError, clips_of, pick, same
 except ImportError:
-    from util import L, OpError, pick, same
+    from util import L, OpError, clips_of, pick, same
 
 WARP = {"beats": 0, "tones": 1, "texture": 2, "repitch": 3, "complex": 4, "complex_pro": 6}
 RECORD_GRIDS = {"off": 0, "1/4": 1, "1/8": 2, "1/8T": 3, "1/16": 5, "1/16T": 6, "1/32": 8}
@@ -56,7 +56,7 @@ class Arrange(object):
             return [(self._owner(c), c)]
         found = []
         for t in self._all_tracks(self._targets(a, ids)):
-            found += [(t, c) for c in getattr(t, "arrangement_clips", ())]
+            found += [(t, c) for c in clips_of(t)]
             if not arrangement and a.get("at_bar") is None:
                 found += [(t, s.clip) for s in t.clip_slots if s.has_clip]
         if a.get("clip"):
@@ -78,7 +78,7 @@ class Arrange(object):
 
     def _owner(self, clip):
         for t in self.song.tracks:
-            if any(same(clip, c) for c in getattr(t, "arrangement_clips", ()) or ()):
+            if any(same(clip, c) for c in clips_of(t)):
                 return t
             if any(s.has_clip and same(clip, s.clip) for s in t.clip_slots):
                 return t
@@ -97,7 +97,7 @@ class Arrange(object):
     def clip_list(self, t, limit=80):
         out = []
         for x in self._expand(t):
-            for c in list(getattr(x, "arrangement_clips", ()) or ())[:limit - len(out)]:
+            for c in clips_of(x)[:limit - len(out)]:
                 out.append({"track": x.name, "name": c.name, "bar": self._bar(c.start_time), "end_bar": self._bar(c.end_time), "off": bool(c.muted)})
         return out
 
@@ -109,7 +109,7 @@ class Arrange(object):
     def _check_free(self, t, start, end, ignore, a):
         if a.get("overwrite"):
             return
-        for c in t.arrangement_clips:
+        for c in clips_of(t):
             if any(same(c, i) for i in ignore):
                 continue
             if c.start_time < end - EPS and c.end_time > start + EPS:

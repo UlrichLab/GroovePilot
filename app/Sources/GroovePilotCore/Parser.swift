@@ -116,6 +116,20 @@ public struct Parser {
         if let g = m(#"(?:\#(make))?(?:den |die |the )?(?:takt|taktart|time signature) (?:auf |to )?(\d+/\d+)"#) { return [["op": "signature", "value": g[0]]] }
         if m("nächste[rs]? (?:preset|sound|sample|kit|treffer)|next (?:preset|sound|sample)") != nil, let t = selected { return [["op": "load_sound", "tracks": [t], "mode": "next"]] }
 
+        func view(_ name: String, _ extra: JSON = [:]) -> [JSON] { [extra.merging(["op": "view", "name": name]) { $1 }] }
+        let go = "(?:zeig|zeige|öffne|wechsel|wechsle|wechsele|geh|gehe|show|open|switch|go)(?: mir| me)?(?: in| zu| zur| zum| to)?(?: die| das| den| the)? "
+        if m("(?:\(go))?session(?:-| )?(?:view|ansicht)?") != nil { return view("session") }
+        if m("(?:\(go))?(?:arrangement|arrange)(?:-| )?(?:view|ansicht)?") != nil { return view("arrangement") }
+        if let g = m("(?:blende |schalte? |mach |turn )?(?:den |die |das |the )?(browser|mixer|sends|returns|return-spuren|clip-ansicht|clip view|geräte-ansicht|device view|detailansicht|übersicht|overview) (1|an|aus|auf|zu|on|off|einblenden|ausblenden)") {
+            let n = ["return-spuren": "returns", "clip-ansicht": "clip", "clip view": "clip", "geräte-ansicht": "devices", "device view": "devices", "detailansicht": "detail", "übersicht": "overview"]
+            return view(n[g[0]] ?? g[0], ["on": !["aus", "zu", "off", "ausblenden"].contains(g[1])])
+        }
+        if m("vollbild|vollbildmodus|(?:toggle )?full ?screen") != nil { return view("fullscreen") }
+        if m("(?:\(make)|zeig |zeige )?(?:die |alle |the |all )?(?:spuren|tracks) (?:schmaler|schmal|narrow|narrower)(?: machen)?") != nil { return view("track_width", ["value": "narrow"]) }
+        if m("(?:\(make)|zeig |zeige )?(?:die |alle |the |all )?(?:spuren|tracks) (?:in )?(?:normaler breite|normal breit|normal width)(?: machen)?") != nil { return view("track_width", ["value": "normal"]) }
+        if let g = m("(?:im arrangement )?(?:etwas |ein bisschen )?(raus|heraus|rein|hinein|hin|out|in)(?:zoomen)|zoome? (?:etwas |ein bisschen )?(raus|heraus|rein|hinein|out|in)") { return view("zoom", ["value": (g[0] + g[1]).hasSuffix("raus") || g[0] + g[1] == "out" ? "out" : "in"]) }
+        if let g = m("(?:alle |all )?(?:gruppen|groups) (einklappen|zuklappen|ausklappen|aufklappen)|(fold|unfold) all groups") { return view("groups", ["on": ["einklappen", "zuklappen", "fold"].contains(g[0] + g[1])]) }
+
         func on(_ op: String, _ phrase: String, _ extra: JSON = [:]) -> [JSON]? {
             guard let ids = resolve(phrase) else { return nil }
             return [extra.merging(["op": op, "tracks": ids]) { $1 }]
@@ -123,6 +137,8 @@ public struct Parser {
         if let g = m("(?:entstumme|unmute) (.+)") ?? m("(?:\(make))?(.+?) (?:nicht mehr stumm|wieder an|entstummen|unmuten)") { return on("unmute", g[0]) }
         if let g = m("(?:mute|stumm) (.+)") ?? m("(?:\(make))?(.+?) (?:auf )?(?:stumm|mute|muten|stummschalten)") { return on("mute", g[0]) }
         if let g = m("(?:solo aus|unsolo) (.+)") ?? m("(.+?) solo aus") { return on("unsolo", g[0]) }
+        if let g = m("(?:\(make))?(.+?) (?:scharf|scharf machen|scharfschalten|scharfstellen)") ?? m("arm (.+)") { return on("arm", g[0]) }
+        if let g = m("(?:\(make))?(.+?) (?:nicht mehr scharf|unscharf|entschärfen)") ?? m("disarm (.+)") { return on("disarm", g[0]) }
         if let g = m("solo (.+)") ?? m("(?:\(make))?(.+?) (?:auf )?solo") { return on("solo", g[0]) }
         if let g = m("(?:\(make))?(.+?) (?:um |by )?\(num) db (lauter|leiser|hoch|rauf|runter|up|down|louder|quieter|softer|lower|higher)"), let v = Double(g[1]), v >= 0 {
             return on("volume", g[0], ["change_db": Parser.down.contains(g[2]) ? -v : v])

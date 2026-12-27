@@ -11,12 +11,12 @@ try:
     from .arrange import Arrange
     from .cut import Cut
     from . import music
-    from .util import L, OpError, bisect, norm, number, pick, speak
+    from .util import L, OpError, clips_of, bisect, norm, number, pick, speak
 except ImportError:  # tests load the files directly
     from arrange import Arrange
     from cut import Cut
     import music
-    from util import L, OpError, bisect, norm, number, pick, speak
+    from util import L, OpError, clips_of, bisect, norm, number, pick, speak
 
 importlib.reload(music)  # the running surface reloads this file, not that one
 
@@ -117,7 +117,7 @@ class Engine(music.Music, Cut, Arrange):
                     d["clips"] = self.clip_list(t)
                     d["session_clips"] = self.slot_list(t)
                     if d["kind"] == "midi":
-                        midi = [c for c in list(t.arrangement_clips) + [x.clip for x in t.clip_slots if x.has_clip] if not c.is_audio_clip][:3]
+                        midi = [c for c in clips_of(t) + [x.clip for x in t.clip_slots if x.has_clip] if not c.is_audio_clip][:3]
                         d["notes"] = [{"clip": c.name, "bar": self._bar(c.start_time) if c.is_arrangement_clip else None, "notes": self.note_text(c)} for c in midi]
             out.append(d)
         clip = s.view.detail_clip
@@ -125,6 +125,7 @@ class Engine(music.Music, Cut, Arrange):
         return {"ok": True, "fingerprint": self.fingerprint(), "tracks": out,
                 "selected_track": next((k for k, t in ids.items() if t == sel), None),
                 "selected_clip": self._clip_info(clip) if clip else None,
+                "view": self._app.view.focused_document_view,
                 "scenes": self.scene_list(), "scale": "%s %s" % (music.NAMES[s.root_note], s.scale_name) if s.scale_mode else None,
                 "tempo": s.tempo, "playing": bool(s.is_playing), "metronome": bool(s.metronome),
                 "signature": "%d/%d" % (s.signature_numerator, s.signature_denominator),
@@ -136,7 +137,7 @@ class Engine(music.Music, Cut, Arrange):
                 "locators": [{"name": c.name, "bar": self._bar(c.time)} for c in sorted(s.cue_points, key=lambda c: c.time)]}
 
     def _last_clip_end(self):
-        return max([c.end_time for t in self.song.tracks for c in getattr(t, "arrangement_clips", ()) or ()] or [0.0])
+        return max([c.end_time for t in self.song.tracks for c in clips_of(t)] or [0.0])
 
     def _clip_info(self, c):
         d = {"name": c.name, "track": self._owner(c).name, "kind": "audio" if c.is_audio_clip else "midi", "arrangement": bool(c.is_arrangement_clip)}
@@ -158,7 +159,7 @@ class Engine(music.Music, Cut, Arrange):
         if cmd == "clips":  # read-only detail, used by the live tests
             t = self.tracks()[req["track"]]
             return {"ok": True, "clips": [{"bar": self._bar(c.start_time), "end_bar": self._bar(c.end_time), "from": round(c.start_marker, 3), "loop": [round(c.loop_start, 3), round(c.loop_end, 3)],
-                    "looping": bool(c.looping), "audio": bool(c.is_audio_clip), "warp": bool(c.is_audio_clip and c.warping)} for c in t.arrangement_clips]}
+                    "looping": bool(c.looping), "audio": bool(c.is_audio_clip), "warp": bool(c.is_audio_clip and c.warping)} for c in clips_of(t)]}
         if cmd == "describe":  # read-only: every control of the devices on a track
             out = {}
             for d in self.tracks()[req["track"]].devices:
@@ -169,9 +170,11 @@ class Engine(music.Music, Cut, Arrange):
             return {"ok": True, "plugins": sorted(self._plugins), "complete": self._crawl is None}
         if cmd == "meters":  # read-only, raw values for calibration
             return {"ok": True, "meters": {k: getattr(t, "output_meter_left", None) for k, t in self.tracks().items() if t.has_audio_output}}
+        if cmd == "inputs":  # read-only, used by the live tests: source, channel, and which of the offered channels it is
+            return {"ok": True, "inputs": {k: [t.input_routing_type.display_name, t.input_routing_channel.display_name, [i for i, c in enumerate(t.available_input_routing_channels) if c == t.input_routing_channel]] for k, t in self.tracks().items() if getattr(t, "can_be_armed", False)}}
         if cmd == "notes":  # read-only, used by the live tests
             t = self.tracks()[req["track"]]
-            return {"ok": True, "arrangement": [self.note_text(c, 400) for c in t.arrangement_clips if not c.is_audio_clip], "session": {i + 1: self.note_text(x.clip, 400) for i, x in enumerate(t.clip_slots) if x.has_clip and not x.clip.is_audio_clip}}
+            return {"ok": True, "arrangement": [self.note_text(c, 400) for c in clips_of(t) if not c.is_audio_clip], "session": {i + 1: self.note_text(x.clip, 400) for i, x in enumerate(t.clip_slots) if x.has_clip and not x.clip.is_audio_clip}}
         if cmd == "finds":
             return {"ok": True, "finds": [[n, k, p_, str(getattr(i, "uri", ""))] for n, k, p_, i in self._search(req["name"], req.get("kind"))[:4]]}
         if cmd == "library":
@@ -223,7 +226,7 @@ class Engine(music.Music, Cut, Arrange):
         return self._job(actions, ids)
 
     def _job(self, actions, ids):
-        done, step = [], True
+        done, step, self._group, self._window = [], True, None, []
         self.song.begin_undo_step()
         try:
             for a in actions:
@@ -252,7 +255,24 @@ class Engine(music.Music, Cut, Arrange):
         finally:
             if step:
                 self.song.end_undo_step()
-        return {"ok": True, "done": done}
+        r = {"ok": True, "done": done}
+        if self._group:
+            r["group"] = self._group_info(*self._group)
+        if self._window:
+            seen = list(self.song.visible_tracks)
+            r["window"] = [dict(x, titles=[t.name for t in seen], rows=[seen.index(t) for t in x["rows"] if t in seen]) for x in self._window]
+        return r
+
+    def _group_info(self, ts, name):
+        """What the app needs to select the tracks in Live's window: their rows among the visible tracks."""
+        for t in ts:  # a folded group hides its tracks
+            up = t.group_track
+            while up is not None:
+                up.fold_state = 0
+                up = up.group_track
+        ids, seen = self.tracks(), list(self.song.visible_tracks)
+        return {"name": name, "ids": [next(k for k, x in ids.items() if x == t) for t in ts], "titles": [x.name for x in seen],
+                "rows": [seen.index(t) for t in ts], "fingerprint": self.fingerprint()}
 
     @staticmethod
     def _german(e):

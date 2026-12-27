@@ -22,6 +22,7 @@ struct Line: Identifiable {
     @AppStorage("language") var language = Language.system { didSet { Language.current = language; onLanguage() } }
     var onLanguage: () -> Void = {}
     @AppStorage("speak") var speak = false
+    @AppStorage("localAI") var localAI = false { didSet { if localAI { checkLocal() } } }
     @AppStorage("hotkey") var hotkey = 0 { didSet { registerHotKey() } }
 
     private let assistant = Assistant()
@@ -43,6 +44,20 @@ struct Line: Identifiable {
     private func registerHotKey() {
         if key?.register(hotkey) == false {
             lines.append(Line(kind: .error, text: L("Das Tastenkürzel \(HotKey.choices[hotkey].name) ist schon belegt. Wähle oben rechts ein anderes.", "The shortcut \(HotKey.choices[hotkey].name) is already taken. Choose another one at the top right.")))
+        }
+    }
+
+    private func checkLocal() {
+        work.async {
+            let r = Result { try LocalAI.usable() }
+            DispatchQueue.main.async {
+                switch r {
+                case .success(let m):
+                    self.lines.append(Line(kind: .reply, text: L("Freie Sätze gehen jetzt an \(m.name) auf diesem Mac.", "Free sentences now go to \(m.name) on this Mac.")
+                        + (m.tight ? L(" Das Modell ist groß für den Arbeitsspeicher: Neben Live kann es langsam werden.", " The model is large for this memory: beside Live it may get slow.") : "")))
+                case .failure(let e): self.lines.append(Line(kind: .error, text: e.localizedDescription))
+                }
+            }
         }
     }
 
@@ -166,6 +181,10 @@ struct ContentView: View {
                 Menu {
                     Picker(L("Tastenkürzel", "Shortcut"), selection: Binding(get: { m.hotkey }, set: { m.hotkey = $0 })) {
                         ForEach(HotKey.choices.indices, id: \.self) { Text(HotKey.choices[$0].name).tag($0) }
+                    }
+                    Picker(L("KI für freie Sätze", "AI for free sentences"), selection: Binding(get: { m.localAI }, set: { m.localAI = $0 })) {
+                        Text(L("Online (versteht am meisten)", "Online (understands the most)")).tag(false)
+                        Text(L("Lokal auf diesem Mac (Ollama)", "Local on this Mac (Ollama)")).tag(true)
                     }
                     Toggle(L("Antworten vorlesen", "Read answers aloud"), isOn: m.$speak)
                 } label: { Image(systemName: "gearshape") }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel(L("Einstellungen", "Settings"))

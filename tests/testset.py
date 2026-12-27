@@ -41,7 +41,7 @@ def make():
         t.mixer_device.sends[0].value = .5; t.mixer_device.sends[1].value = .4
         t.available_output_routing_types = [Obj(display_name=n) for n in ["Main", "Sends Only", "Ext. Out"] + [x.name for x in T if x is not t]]
         t.available_input_routing_types = [Obj(display_name=n) for n in ["All Ins", "Ext. In", "Resampling", "No Input"] + [x.name for x in T if x is not t]]
-        if t.arrangement_clips:
+        if t._clips:
             audio = t.arrangement_clips[0].is_audio_clip
             t.arrangement_clips = [f.Clip("%s %s" % (t.name, n), audio, b * 4, l * 4) for n, b, l in (("Intro", 0, 8), ("Strophe", 8, 16), ("Refrain", 32, 16))]
     for n, b in ("Intro", 0), ("Strophe", 8), ("Refrain", 32), ("Drop", 48), ("Bridge", 64): song.cue(n, b * 4.0)
@@ -50,7 +50,7 @@ def make():
     T.append(Track(song, "Akkorde", "midi", devices=["Drift"])); T[-1].arrangement_clips = []
     for i, n in enumerate(("Idee A", "Idee B")): sl = T[7].clip_slots[i]; sl.create_clip(16); sl.clip.name = n
     for t in T: t.available_output_routing_types += [Obj(display_name=n) for n in ("Drumkit", "Akkorde") if n != t.name]
-    for n in ("CLA-76", "CLA-2A", "Ozone 11", "Pro-L 2", "Pro-DS", "Auto-Tune Pro", "Melodyne", "Kontakt 8", "J37 Tape", "Youlean Loudness Meter 2"): e._plugins[n] = Obj(name=n)
+    for n in ("CLA-76", "CLA-2A", "Ozone 11", "Pro-L 2", "Pro-DS", "Auto-Tune Pro", "Melodyne", "Kontakt 8", "J37 Tape", "Digitakt II", "Digitone", "Youlean Loudness Meter 2"): e._plugins[n] = Obj(name=n)
     return song, e
 
 if __name__ == "__main__":
