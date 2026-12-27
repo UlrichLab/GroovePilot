@@ -28,6 +28,8 @@ something in Live works, or ask for advice on your sound.
 | **Clips** | Move, copy, cut, clear ranges, loop, warp, rename, transpose, quantize, clip gain, groove |
 | **Automation** | Write volume, pan, send and parameter automation: fades, filter sweeps, throws |
 | **MIDI** | Write chords, bass lines, melodies and drum patterns; change velocity, length, legato, humanize, fit to a scale |
+| **Loop to song** | Splits a loop on several tracks into intro, build-up, drop, break and outro and writes the arrangement after you agree; the loop stays as it is |
+| **Composing** | Whole songs and orchestral pieces on several tracks, or single parts, in 152 styles, 113 scales and every key; 170 chord progressions, 114 chord types, 15 voicings such as drop 2, rootless or upper structures; written by built-in rules without an AI |
 | **Sounds** | Search your browser for presets, kits and samples, preview and load them, step to the next one |
 | **Session View** | Launch, create, copy and edit scenes, record clips, copy a scene into the arrangement |
 | **Racks** | Chains, macros and variations, single pads of a Drum Rack, an audio track for every drum sound, choke groups |
@@ -48,6 +50,8 @@ something in Live works, or ask for advice on your sound.
 | Copy the verse of the lead vocals to bar 81 | Kopier die Strophe der Lead Vocals auf Takt 81 |
 | Fade out the bass from bar 45 to 49 | Blende den Bass von Takt 45 bis 49 aus |
 | Write a four bar bassline in A minor on a new MIDI track | Schreib eine Bassline in A-Moll, vier Takte, auf eine neue MIDI-Spur |
+| Write a liquid drum and bass song in F minor | Schreib einen Liquid-Drum-and-Bass-Song in F-Moll |
+| Compose a symphony in C minor | Komponiere eine Sinfonie in C-Moll |
 | Search for a warm pad sound | Such einen warmen Pad-Sound |
 | Is anything clipping? | Übersteuert etwas? |
 | Listen to the chorus and tell me what to improve | Hör dir den Refrain an und sag mir, was ich verbessern kann |
@@ -75,6 +79,11 @@ something in Live works, or ask for advice on your sound.
    Security**, scroll down and click **Open Anyway**. The dot at the top of the window turns green when Live is connected.
 5. The first time you speak, macOS asks for the microphone and for speech recognition. Allow both.
 
+**Updates:** GroovePilot looks for a new version when it starts and every six hours, shows what is new and asks before it installs. It checks the
+download, replaces the app and the files for Live, and restarts itself. The previous version stays in
+`~/Library/Application Support/GroovePilot/Previous version`. Under the gear you can check by hand or turn this off. Version 0.1 cannot do this
+yet, so install the first newer version yourself.
+
 You would rather build it yourself? See [For developers](#building-it-yourself).
 
 ## The AI program
@@ -91,7 +100,9 @@ provider. Tell GroovePilot where it is in `~/Library/Application Support/GrooveP
 }
 ```
 
-`fast` and `thorough` may be left out. GroovePilot was written and tested for one particular program, so others need to
+`fast` and `thorough` may be left out. With `"name"` you choose what the switch in the window calls it. A second program goes under
+`"second": {"name": "…", "tool": "/path/to/it"}`; it has to understand `exec`, `--ephemeral`, `--ignore-user-config`, `--sandbox read-only`,
+`--disable` and `-c`, and to print the plain JSON answer. GroovePilot was written and tested for one particular program, so others need to
 offer the same options: `-p`, `--model`, `--tools`, `--strict-mcp-config`, `--setting-sources`,
 `--no-session-persistence`, `--output-format json`, `--system-prompt` and `--json-schema`. It reads the request from
 standard input and expects the answer in the field `structured_output`. For another program, adapt
@@ -101,7 +112,7 @@ standard input and expects the answer in the field `structured_output`. For anot
 at once from then on, for other tracks too. Say “undo” right after a sentence and it is forgotten again. For everything else the AI only gets the
 instructions and names that fit the request.
 
-**Local instead of online (experimental):** with [Ollama](https://ollama.com) and a model installed, choose **Local on this Mac** under the gear. Then nothing
+**Local instead of online (experimental):** with [Ollama](https://ollama.com) and a model installed, choose **Ollama** in the window. Then nothing
 leaves your Mac. GroovePilot takes the largest model that needs at most a quarter of your memory. Local models understand less, and beside a
 large set they can be slow.
 
@@ -137,6 +148,7 @@ Still, save your set before you let any tool change it.
 - **Free sentences** go through the AI program you set up, usually to its provider's servers. What is sent: your sentence and
   the last few messages, names of tracks, clips, devices, plug-ins, scenes and pads, parameter values, for some requests MIDI
   notes, for listening the measured numbers, and matching built-in articles.
+- **Updates:** GroovePilot asks GitHub for the newest version. Nothing about you or your set is sent.
 - With the local AI all of this stays on your Mac.
 - Learned sentences are in `~/Library/Application Support/GroovePilot/learned.json`. Delete the file to start afresh.
 - PlugShelf passes on measurements only, no sound. Names, purposes and plug-ins of matching chains can be part of what is sent.
@@ -180,6 +192,7 @@ Apple silicon and Intel; it needs Xcode.
 | `knowledge/` | Built-in articles about Live and its controls |
 | `tests/` | Tests with a simulated Live, and whole sentences through the real app |
 | `icon/` | Draws the app icon |
+| `docs/` | Texts and pictures; `neues.json` holds what is new in each version, in both languages |
 
 ```bash
 python3 tests/test_ableton.py                              # control surface against a simulated Live
@@ -197,3 +210,5 @@ German texts sit in the code. Their English versions are in `L("…", "…")` fo
 
 GroovePilot is an independent project and is not affiliated with or endorsed by Ableton. Ableton and Live are trademarks of
 Ableton AG.
+
+Music theory tables and voicings are based on [Tonal](https://github.com/tonaljs/tonal) by danigb, MIT License; see [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).

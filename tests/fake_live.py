@@ -117,6 +117,9 @@ class Rack(object):
                 p.delete_all_chains = lambda p=p: p.chains.clear()
                 self.drum_pads.append(p)
             self.chains = [p.chains[0] for p in self.drum_pads if p.chains]
+    def layer(self, note, name):
+        c = Chain(name, "Simpler")
+        self.drum_pads[note].chains.append(c); self.chains.append(c)
     def insert_chain(self): self.chains.append(Chain("Chain"))
     def add_macro(self): self.visible_macro_count += 1
     def remove_macro(self): self.visible_macro_count -= 1
@@ -255,6 +258,7 @@ class Song(object):
     taps = True  # whether chains of racks are offered as inputs
     def _new(self, kind, lst, i=-1):
         t = Track(self, "New", kind); lst.insert(len(lst) if i < 0 else i, t)
+        if t._clips: t._clips = []  # a new track is empty in Live too
         t.available_input_routing_types = t.available_input_routing_types + [Obj(display_name=x.name) for x in self.tracks if x is not t]
         return t
     def create_audio_track(self, i): return self._new("audio", self.tracks, i)

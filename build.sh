@@ -7,7 +7,7 @@ NAME="${NAME:-GroovePilot}"  # the visible name; change it here
 APP="${APP:-GroovePilot.app}"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp "$BINARY" "$APP/Contents/MacOS/GroovePilot"
-mkdir -p "$APP/Contents/Resources"; cp knowledge/themen.json knowledge/regler.json icon/icon.icns "$APP/Contents/Resources/"  # built-in knowledge
+mkdir -p "$APP/Contents/Resources"; cp knowledge/themen.json knowledge/regler.json Befehle.txt docs/neues.json docs/THIRD-PARTY.md icon/icon.icns "$APP/Contents/Resources/"  # built-in knowledge
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -18,7 +18,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundleExecutable</key><string>GroovePilot</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleShortVersionString</key><string>0.7.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>

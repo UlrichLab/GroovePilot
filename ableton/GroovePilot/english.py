@@ -1,5 +1,10 @@
 """English for every sentence the user can see. The German text in the code is the key; placeholders keep their order."""
 TEXT = {
+    # song
+    "Schalt bei „%s“ auf %s zuerst Warp ein": "Turn on warp for “%s” on %s first",
+    "Auf %s finde ich den Loop nicht mehr": "I can't find the loop on %s any more",
+    "Das wären zu viele Clips. Nimm einen längeren Loop oder weniger Takte": "That would be too many clips. Take a longer loop or fewer bars",
+    "Arrangement ab Takt %g: %d Clips auf %d Spuren, %g Takte": "Arrangement from bar %g: %d clips on %d tracks, %g bars",
     # arrange
     "Zum nächsten Marker": "To the next marker",
     "Zum vorigen Marker": "To the previous marker",

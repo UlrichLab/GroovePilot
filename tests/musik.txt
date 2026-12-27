@@ -27,3 +27,7 @@ Leg offene und geschlossene Hi-Hat vom Drumkit in dieselbe Choke-Gruppe => Open 
 Schichte auf der Akkorde-Spur Drift und Wavetable in einem Instrument Rack => Instrument Rack && Drift in && Wavetable in
 Starte Szene 1 => Szene 1 (Intro) gestartet
 Leg jeden einzelnen Drum-Sound vom Drumkit auf eine eigene Audiospur und mach eine Gruppe daraus => 5 Audiospuren für Drumkit && Gruppieren ging nicht: simulated set
+Schreib Dm7 G7 Cmaj7 in Drop 2 => Voicing: Drop 2
+Schreib Quartakkorde in D-Moll => Voicing: Quarten
+Zeig mir Voicings für Dm7 => Rootless
+Welcher Akkord ist C E G B? => Cmaj7

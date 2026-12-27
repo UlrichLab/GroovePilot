@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 
 public struct Answer {
@@ -11,7 +12,11 @@ public struct Answer {
 /// One request at a time: instant parser first, then the language model, with one corrected retry.
 public final class Assistant {
     private var history: [String] = [], heard: [String] = [], chains: [Shelf.Chain] = [], last: (JSON, String, String)?
+    private var recommendation: (row: Shelf.Chain,id: String,fp: String)?
+    private var visible = [Shelf.Chain]()
     private let habits = Habits()
+    let muse = Muse()
+
     public init() {}
 
     /// nil if the sentence is new, or what was learned does not work here; then the AI reads it again.
@@ -26,16 +31,285 @@ public final class Assistant {
 
     public func state(paramsFor: [String] = []) throws -> JSON { try Bridge.send(["cmd": "state", "params_for": paramsFor]) }
 
+    public func resetContext() {
+        history.removeAll()
+        heard.removeAll()
+        chains.removeAll()
+        visible.removeAll()
+        recommendation = nil
+        last = nil
+    }
+
+    private func localSearch(_ text: String) throws -> Answer? {
+        if let q = Quick.query(text, prefix: "wissen:") ?? Quick.query(text, prefix: "wissen ") ?? Quick.query(text, prefix: "help:") ?? Quick.query(text, prefix: "help ") {
+            if let exact = Knowledge.shared.exactControl(q) { return Answer(text: exact, ok: true) }
+            let hits = Knowledge.shared.search([q], each: 3, limit: 3)
+            return Answer(text: hits.isEmpty ? L("Kein lokaler Treffer.", "No local match.") :
+                hits.map { $0.title + "\n" + $0.text }.joined(separator: "\n\n"), ok: true)
+        }
+        return nil
+    }
+
+    private func recommendations(_ measurement: JSON, id: String, name: String, st: JSON, n: Int) throws -> Answer {
+        visible = []; chains = []; recommendation = nil
+        let src = id == "M" ? "mst" : id.hasPrefix("R") ? "snd" : Purpose.source(name)
+        let findings = try Shelf.shared.findings(measurement,name:id == "M" ? nil : name)
+        let catalog = try Shelf.shared.catalog()
+        let rows = catalog.filter { Purpose.eligible($0,src) && $0.missing == 0 }
+        let prefix = name + " · "
+        if let issue = findings.first(where: { ["phase","mono"].contains($0["kind"] as? String) }) {
+            return Answer(text:prefix + (issue["title"] as? String ?? "Stereo") + L(". Prüfe zuerst die Monosumme und die Phasenlage. Ich empfehle dafür keine automatische Chain.",". Check mono compatibility and phase before adding effects."),ok:true)
+        }
+        var chosen = [Shelf.Chain](), note = ""
+        for f in findings {
+            guard let (purpose,reason) = Purpose.finding(f) else { continue }
+            let keys = f["keys"] as? [String] ?? []
+            let related = Set(f["related"] as? [String] ?? [])
+            let exact = Purpose.pick(rows,purpose:purpose,source:src,preferred:keys)
+            let focused = exact.filter { related.contains($0.key) }
+            let byAnalysis = keys.compactMap { key in rows.first { $0.key == key } }
+            var seen = Set<String>()
+            let linked = byAnalysis.filter { related.contains($0.key) }
+            let matches = (focused + linked + exact).filter { seen.insert($0.key).inserted }
+            if !matches.isEmpty { chosen = matches; note = reason + " → " + Purpose.label(purpose); break }
+        }
+        if chosen.isEmpty && src == nil {
+            let base = try Shelf.shared.find(id == "M" ? "mastering" : ChainCommand.query(name),max:30)
+                .filter { $0.missing == 0 && Purpose.eligible($0,src) }
+            let (sorted,why) = try ChainCommand.rank(base,measurement)
+            if let curve = measurement["average"] as? [Double] {
+                let bands = Ears.balance(curve,{ _ in 0 })
+                if bands.count == 8 && abs(bands[6].1 - bands[3].1) > 5 {
+                    chosen = sorted
+                    note = L("Grobe Orientierung · ","Rough guide · ") + why
+                }
+            }
+        }
+        guard let best = chosen.first, let fp = st["fingerprint"] as? String, !fp.isEmpty else {
+            return Answer(text:prefix + L("Keine klare Empfehlung für eine verfügbare Chain. Nenne mir einen Zweck, etwa „mehr Wärme“.","No clear recommendation. Try a purpose such as warmth."),ok:true)
+        }
+        visible = Array(chosen.prefix(n)); chains = visible
+        recommendation = (best,id,fp)
+        return Answer(text:prefix + note + "\n" + L("Meine erste Wahl","First choice") + "\n" + describe(visible) + "\n" +
+            L("„Lade die Empfehlung“ lädt Nr. 1 auf \(name).","“Load the recommendation” loads #1 on \(name)."),ok:true)
+    }
+
+    private func describe(_ rows: [Shelf.Chain]) -> String {
+        rows.enumerated().map { i,c in
+            let warn = c.missing > 0 ? L(" · \(c.missing) fehlen"," · \(c.missing) missing") : ""
+            let purpose = Purpose.label(c.purpose)
+            return "\(i+1). \(c.name)\(warn) — " + (purpose.isEmpty ? "" : purpose + " · ") + c.aim
+        }.joined(separator:"\n")
+    }
+
+    private func localChains(_ command: ChainCommand, status: (String) -> Void) throws -> Answer {
+        func display(_ rows: [Shelf.Chain], _ n: Int, note: String = "") -> Answer {
+            visible = Array(rows.prefix(n))
+            chains = visible
+            guard !visible.isEmpty else { return Answer(text: L("Keine passende Chain in PlugShelf.","No matching PlugShelf chain."),ok:false) }
+            let lines = [describe(visible)]
+            let hint = L("„Lade Chain 1“ nimmt die gewählte Spur. Für eine andere Spur hängst du „auf“ und den Spurnamen an.",
+                         "Say “Load chain 1” for the selected track or add “on” and the track name.")
+            return Answer(text: ([note] + lines + [hint]).filter { !$0.isEmpty }.joined(separator:"\n"),ok:true)
+        }
+        let row: Shelf.Chain, target: String?
+        var why = ""
+        switch command {
+        case .load, .recommended: break
+        default: recommendation = nil
+        }
+        let st: JSON
+        switch command {
+        case .search, .invalid: st = [:]
+        default: st = try state()
+        }
+        switch command {
+        case .invalid:
+            return Answer(text:L("Bitte genau einen Zweck oder eine Chain-Nummer und die Spur nennen.","Name a chain number and track."),ok:false)
+        case .search(let q,let n):
+            visible = []; chains = []
+            status(L("Ich suche lokal in PlugShelf …","Searching PlugShelf locally …"))
+            let exact = try Shelf.shared.find(q,max:n)
+            if let purpose = Purpose.id(q), !Purpose.matches(q,"ohne|without|no|nicht|kein"),
+               !exact.contains(where: { $0.name.caseInsensitiveCompare(q) == .orderedSame }) {
+                let ranked = Purpose.pick(try Shelf.shared.catalog(),purpose:purpose,source:Purpose.source(q),preferred:exact.map(\.key))
+                return display(ranked,n,note:Purpose.label(purpose))
+            }
+            let normalized = ChainCommand.query(q)
+            if normalized != q.lowercased(), !exact.contains(where: { $0.name.lowercased() == q.lowercased() }) {
+                let more = try Shelf.shared.find(normalized,max:n)
+                var seen = Set<String>()
+                return display((more + exact).filter { seen.insert($0.key).inserted },n)
+            }
+            return display(exact,n)
+        case .measure(let phrase,let n):
+            visible = []; chains = []; recommendation = nil
+            let (id,name,track) = try Drums.track(phrase,st)
+            status(L("Ich höre \(name) über PlugShelf ab …","Listening to \(name) through PlugShelf …"))
+            let facts = try listen(["op":"hear","tracks":[id],"bars":8],st)
+            guard let measurement = last?.0 else { throw BridgeError(L("Keine Messung","No measurement")) }
+            if Drums.audio(track), let part = DrumPart.detect(name) {
+                let info = Drums.resonanceNote(measurement,part,name)
+                var (actions,lines) = Drums.tools([track])
+                let kit = Drums.tracks(st).first { Drums.id($0) == track["group"] as? String }.map(Drums.name) ?? name
+                let cymbal = [DrumPart.ride,.crash,.hat].contains(part) && !Drums.peaks(measurement,part).isEmpty
+                let suggestions = cymbal ? nil : try? recommendations(measurement,id:id,name:name,st:st,n:n)
+                let reply = [facts,info,suggestions?.text ?? ""].filter { !$0.isEmpty }.joined(separator:"\n\n")
+                var expected: [String]?
+                if cymbal {
+                    let current = try state(paramsFor:[id])
+                    guard try Drums.snapshot(current) == Drums.snapshot(st),
+                          let detail = Drums.tracks(current).first(where:{Drums.id($0) == id}) else {
+                        return Answer(text:reply + "\n" + L("Spuren oder Geräte geändert. Bitte neu messen.","Tracks or devices have changed. Please measure again."),ok:false)
+                    }
+                    let cuts = Drums.notchPlan(detail,part,measurement)
+                    if !cuts.isEmpty {
+                        expected = Drums.eqDefaults(detail)
+                        actions += cuts
+                        lines.append(L("EQ Eight im Bypass: \(cuts.count/3) schmale Absenkung(en), je −2 dB, Q 8. Nur die beiden stärksten Kandidaten.","EQ Eight bypassed: \(cuts.count/3) narrow cut(s), −2 dB each, Q 8. Only the two strongest candidates."))
+                    } else if (detail["devices"] as? [String] ?? []).contains("EQ Eight") { lines.append(L("EQ bereits eingestellt oder aktiv. Seine Einstellungen bleiben erhalten.","The EQ is already set or active. Its settings stay as they are.")) }
+                }
+                if actions.isEmpty { return Answer(text:([reply]+lines).joined(separator:"\n"),ok:true) }
+                var answer = try Drums.proposal(kit,actions,reply + L("\n\nNur Geräte vorbereiten, keine Chain laden?\n","\n\nOnly prepare devices, load no chain?\n") + lines.joined(separator:"\n"),st,grouping:false)
+                if let expected { answer.pending?["eqBefore"] = expected; answer.pending?["eqTrack"] = id }
+                return answer
+            }
+            let result = try recommendations(measurement,id:id,name:name,st:st,n:n)
+            return Answer(text:facts + "\n\n" + result.text,ok:result.ok)
+        case .recommended:
+            guard let saved = recommendation,
+                  let t = (st["tracks"] as? [JSON])?.first(where: { $0["id"] as? String == saved.id }),
+                  saved.fp == st["fingerprint"] as? String, let name = t["name"] as? String else {
+                throw BridgeError(L("Keine aktuelle Empfehlung für dieses Set. Analysiere die Spur erneut.","Analyze the track again to refresh the recommendation."))
+            }
+            row = saved.row
+            target = name
+        case .purpose(let purpose,let description,let phrase):
+            let (id,name,_) = try ChainCommand.track(phrase,st)
+            let src = id == "M" ? "mst" : id.hasPrefix("R") ? "snd" : Purpose.source(name)
+            let requested = Purpose.source(description.replacingOccurrences(of:"Complete channel or master",with:"",options:.caseInsensitive))
+            let source = src ?? requested
+            if let src, let requested, !src.hasPrefix(requested), !requested.hasPrefix(src) {
+                throw BridgeError(L("Der gewünschte Spurtyp passt nicht zu \(name).","The requested source does not match \(name)."))
+            }
+            let catalog = try Shelf.shared.catalog()
+            let called = catalog.filter { $0.name.caseInsensitiveCompare(description) == .orderedSame }
+            if called.count == 1 { (row, target) = (called[0], phrase); break }  // a chain of exactly this name
+            let picks = try Shelf.shared.find(ChainCommand.query(description + " " + name),max:40)
+            let rows = Purpose.pick(catalog,purpose:purpose,source:source,preferred:picks.map(\.key))
+            guard let best = rows.first else {
+                throw BridgeError(L("Keine Chain für \(Purpose.label(purpose)) auf \(name).","No matching \(Purpose.label(purpose)) chain for \(name)."))
+            }
+            if source == nil {
+                return display(rows,3,note:L("Spurtyp von \(name) unklar. Wähle eine Nummer und nenne die Spur.","Unknown track type. Choose a number and name the track."))
+            }
+            row = best
+            target = phrase
+            why = Purpose.label(purpose)
+        case .load(let n,let phrase):
+            guard visible.indices.contains(n-1) else {
+                return Answer(text:L("Diese Nummer steht nicht in der letzten Liste. Sag „Zeig mir drei Vocal-Chains“.","No such number in the last list. Try “Show me three vocal chains”."),ok:false)
+            }
+            row = visible[n-1]
+            target = phrase
+        case .named(let name,let phrase):
+            let found = try Shelf.shared.find(name,max:5)
+            let exact = found.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            guard exact.count == 1, let hit = exact.first else {
+                return display(found,5,note:L("Kein eindeutiger Name. Bitte per Nummer wählen.","No exact match. Pick a number."))
+            }
+            row = hit
+            target = phrase
+        }
+        let (id,name,track): (String,String,JSON)
+        if command == .recommended, let saved = recommendation,
+           let t = Drums.tracks(st).first(where:{Drums.id($0) == saved.id}) {
+            (id,name,track) = (saved.id,Drums.name(t),t)
+        } else { (id,name,track) = try Drums.track(target ?? "",st) }
+        guard !row.key.isEmpty, let fp = st["fingerprint"] as? String, !fp.isEmpty else { throw BridgeError(L("Chain oder Set nicht eindeutig.","Chain or set is not clear.")) }
+        if row.instrument && track["kind"] as? String != "midi" { throw BridgeError(L("Diese Chain braucht eine MIDI-Spur.","This chain requires a MIDI track.")) }
+        if !row.instrument && track["kind"] as? String == "midi" && (track["devices"] as? [String])?.isEmpty == true {
+            throw BridgeError(L("Auf dieser MIDI-Spur fehlt noch ein Instrument.","Add an instrument to that MIDI track first."))
+        }
+        let action: JSON = ["op":"load_chain","name":row.name,"key":row.key,"tracks":[id]]
+        if row.missing > 0 {
+            let req: JSON = ["cmd":"run","actions":[action],"fingerprint":fp]
+            return Answer(text:L("„\(row.name)“ auf \(name): \(row.missing) Plug-ins fehlen. Trotzdem laden?",
+                                 "“\(row.name)” on \(name): \(row.missing) plug-ins missing. Load anyway?"),ok:true,pending:req)
+        }
+        let prepared = try prepare([action],status)
+        var answer = try run(prepared,st,"").0
+        if !why.isEmpty { answer.text = why + " · " + answer.text }
+        if answer.ok { recommendation = nil }
+        return answer
+    }
+
+    static func reportState(_ text: String, _ st: JSON) -> String? {
+        Parser(state: st).answer(text)
+    }
+
+    /// Recognised as a chain or listening command, but not clear enough for the rules: with an AI chosen, the AI gets it.
+    private func forAI(_ command: ChainCommand) -> Bool {
+        guard Provider.current != "Off" else { return false }
+        switch command {
+        case .invalid: return true
+        case .measure(let phrase, _): return (try? Drums.track(phrase, state())) == nil
+        default: return false
+        }
+    }
+
+    /// "Say overwrite if that is okay": keeps the request, so that a yes or "überschreiben" is enough.
+    private func askToOverwrite(_ a: Answer, _ r: JSON, _ actions: [JSON], _ st: JSON) -> Answer {
+        guard !a.ok, a.pending == nil, r["failed_index"] as? Int == 0, a.text.contains("„überschreiben“") || a.text.contains("“overwrite”"),
+              actions.allSatisfy({ Parser.overwritable.contains($0["op"] as? String ?? "") }) else { return a }
+        return Answer(text: a.text, ok: true, pending: ["cmd": "run", "actions": actions.map { $0.merging(["overwrite": true]) { $1 } }, "fingerprint": st["fingerprint"] ?? ""])
+    }
+
     public func ask(_ text: String, status: (String) -> Void = { _ in }) -> Answer {
         do {
+            if let target=MixRacks.command(text) {return try MixRacks.propose(state(),target)}
+            if ["mixreport","mix report","mixbericht","welche spuren haben resonanzen","show mix report"].contains(text.lowercased().trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))) {
+                return Answer(text:try Ears.mixReport(state()),ok:true)
+            }
+            if let guide = DrumGuide.read(text) { return guide }
+            let kitText = Drums.german(text)
+            if kitText.range(of: #"(?i)^(?:tr[ -]?)?(?:909|808|727|606|drums)\s+(?:vorbereiten|eingänge|samples|spuren)\b"#,options:.regularExpression) != nil {
+                if let plan = try Drums.plan(kitText,try state()) { return plan }
+                throw BridgeError(L("Kit-Plan unklar. Beispiel: 909 vorbereiten aus Drumkit","Kit plan unclear. Example: Prepare 909 from Drumkit"))
+            }
+            if let command = ChainCommand.parse(text), !forAI(command) {
+                if case .search = command {} else { habits.moveOn() }  // undo now means the chain, not a learned sentence
+                let result = try localChains(command,status:status)
+                history.append("User: \(text)\nGroovePilot: \(result.text.prefix(700))")
+                return result
+            }
+            if let result = try localSearch(text) {
+                history.append("User: \(text)\nGroovePilot: \(result.text.prefix(700))")
+                return result
+            }
             let st = try state()
-            let a: Answer
-            if let actions = Parser(state: st).parse(text) {
+            let a: Answer, parser = Parser(state: st)
+            if let result = parser.answer(text) {
+                a = Answer(text: result, ok: true)
+            } else if let actions = parser.parse(text) {
                 if actions.first?["op"] as? String == "undo" { habits.forgetNewest() } else { habits.moveOn() }
-                a = try run(actions, st, text).0
+                let (done, raw) = try run(actions, st, text)
+                a = askToOverwrite(done, raw, actions, st)
+            } else if let song = try LoopSong.answer(text, st) {
+                habits.moveOn()
+                a = song
+            } else if let made = try muse.answer(text, st, parser) {
+                habits.moveOn()
+                a = made
+            } else if let note = parser.note(text, strict: false) {
+                a = Answer(text: note, ok: false)
             } else if let b = try fromHabit(text, st) {
                 a = b
             } else {
+                guard Provider.current != "Off" else {
+                    if let note = parser.note(text, strict: true) { return Answer(text: note, ok: false) }
+                    return Answer(text: L("Nicht eindeutig erkannt. Im Modus „0 Tokens“ bleibt die KI aus. Beispiele unter Zahnrad → Befehlsliste.", "No clear match. AI is off. See Settings → Command list."), ok: false)
+                }
                 status(L("Ich überlege …", "Thinking …"))
                 a = try viaBrain(text, st, status)
             }
@@ -44,11 +318,81 @@ public final class Assistant {
         } catch { return Answer(text: error.localizedDescription, ok: false) }
     }
 
+    private func confirmDrums(_ pending:JSON,_ status:(String)->Void) throws -> Answer {
+        let st = try state()
+        guard try Drums.snapshot(st) == pending["drumState"] as? String,
+              let ops = pending["actions"] as? [JSON], let kit = pending["drumKit"] as? String else {
+            throw BridgeError(L("Spuren oder Geräte wurden geändert. Bitte den Plan erneut anfordern.","Tracks or devices have changed. Please ask for the plan again."))
+        }
+        if let before = pending["eqBefore"] as? [String], let id = pending["eqTrack"] as? String {
+            let fresh = try state(paramsFor:[id])
+            guard let t = Drums.tracks(fresh).first(where:{Drums.id($0)==id}), Drums.eqDefaults(t) == before else {
+                throw BridgeError(L("Der EQ wurde inzwischen geändert. Bitte neu analysieren.","The EQ has changed in the meantime. Please analyze again."))
+            }
+        }
+        let split = ["split_pads","split_outputs"].contains(ops.first?["op"] as? String)
+        status(L("Ich bereite \(kit) vor …","Preparing \(kit) …"))
+        let req:JSON = ["cmd":"run","actions":ops,"fingerprint":pending["fingerprint"] ?? ""]
+        let result = try Bridge.send(req,timeout:240)
+        guard result["ok"] as? Bool == true else { return report(result,req) }
+        var lines = result["done"] as? [String] ?? [], partly = false
+        if split, let group = result["group"] as? JSON, let ids = group["ids"] as? [String] {
+            let after = try state()
+            guard after["fingerprint"] as? String == group["fingerprint"] as? String else {
+                throw BridgeError(L("Audiospuren angelegt, aber das Set wurde geändert. Keine Geräte ergänzt.","Audio tracks created, but the set has changed. No devices added."))
+            }
+            let (tools,description) = Drums.tools(Drums.tracks(after).filter { ids.contains(Drums.id($0)) })
+            if !tools.isEmpty {
+                status(L("Ich ergänze die Geräte …","Adding the devices …"))
+                let r = try Bridge.send(["cmd":"run","actions":tools,"fingerprint":after["fingerprint"] ?? ""],timeout:240)
+                if r["ok"] as? Bool != true {
+                    partly = true
+                    lines.append(L("Geräte nur teilweise eingerichtet: ","Devices only partly set up: ") + (r["error"] as? String ?? L("Fehler","error")))
+                } else { lines += description }
+            } else { lines += description }
+        }
+        if let wish = result["group"] as? JSON {
+            do {
+                guard AXIsProcessTrusted() else { throw BridgeError(L("Fenstersteuerung nicht freigegeben.","Window control is not allowed.")) }
+                try LiveWindow.group(wish)
+                lines.append(L("Gruppe \(kit) angelegt.","Group \(kit) created."))
+            } catch {
+                lines.append(error.localizedDescription + L(" Gruppierung prüfen. Falls nötig, Quelle und Einzelspuren gemeinsam mit ⌘G als „\(kit)“ gruppieren."," Check the grouping. If needed, group the source and the single tracks with ⌘G as “\(kit)”."))
+                return Answer(text:lines.joined(separator:"\n"),ok:false)
+            }
+        }
+        return Answer(text: lines.joined(separator:"\n"), ok:!partly)
+    }
+
     public func confirm(_ pending: JSON, status: (String) -> Void = { _ in }) -> Answer {
+        habits.moveOn()
         do {
+            if let target=pending["mixTarget"] as? String {
+                let st=try state(), plans=try Ears.call("/api/mix/status",post:["plans":true])
+                guard !target.isEmpty, plans["revision"] as? String==pending["revision"] as? String,
+                      try Drums.snapshot(st)==pending["snapshot"] as? String else {throw BridgeError(L("Messung oder Set geändert. Bitte erneut auswählen.","Measurement or set has changed. Please choose again."))}
+                let rows=try MixRacks.candidates(st,plans,target)
+                var completed=[String]()
+                for row in rows {
+                    do {
+                        status("PlugShelf · "+Drums.name(row))
+                        let action=try MixRacks.build(row)
+                        let current=try state()
+                        guard current["fingerprint"] as? String==st["fingerprint"] as? String,
+                              try Ears.call("/api/mix/status",post:["plans":true])["revision"] as? String==pending["revision"] as? String else {throw BridgeError(L("Set oder Analyse geändert.","Set or analysis has changed."))}
+                        _ = try MixRacks.candidates(current,plans,"#"+Drums.id(row))
+                        let answer=try run([action],current,"Mixrack").0
+                        guard answer.ok,answer.pending==nil else {throw BridgeError(answer.text)}
+                        completed.append(answer.text)
+                    } catch {return Answer(text:(completed+[Drums.name(row)+" · "+error.localizedDescription]).joined(separator:"\n"),ok:false)}
+                }
+                return Answer(text:completed.joined(separator:"\n"),ok:!completed.isEmpty)
+            }
+            if pending["drumKit"] != nil { return try confirmDrums(pending,status) }
             var pending = pending
             pending["actions"] = try prepare(pending["actions"] as? [JSON] ?? [], status)
-            let r = try Bridge.send(pending, timeout: 130)
+            let slow = pending.removeValue(forKey: "music") != nil  // many tracks with sounds
+            let r = try Bridge.send(pending, timeout: slow ? 900 : 130)
             if r["needs_confirmation"] as? Bool == true {  // a suggestion that would delete something
                 var again = pending
                 again["confirmed"] = r["error"]
@@ -98,6 +442,8 @@ public final class Assistant {
             let found = try Shelf.shared.find(wish["name"] as? String ?? text)
             if found.isEmpty { return Answer(text: L("Dazu finde ich in PlugShelf keine Chain. Nenn mir das Instrument, den Stil oder den Charakter.", "I find no chain for this in PlugShelf. Name the instrument, the style or the character."), ok: true) }
             chains = found
+            recommendation = nil
+            visible = Array(found.prefix(6))
             first = try Brain.interpret(text, state: full, plugins: plugins, history: history, chains: list(found) + "\nThis search was just made for the present request; find_chain is not available any more.", devices: devices)
             first.actions.removeAll { ["find_chain", "hear"].contains($0["op"] as? String) }
             first.lookup = []; first.suggest = true
@@ -122,6 +468,10 @@ public final class Assistant {
                     first.text += "\n" + L("In PlugShelf siehst du unter Freq Charts die Kurve jetzt und mit meinem Vorschlag.", "In PlugShelf, Freq Charts shows the curve now and with my suggestion.")
                 }
             }
+        }
+        if !facts.isEmpty, let (measurement,id,name) = last, !id.isEmpty,
+           let suggestion = try? recommendations(measurement,id:id,name:name,st:st,n:3) {
+            first.text += "\n\n" + suggestion.text
         }
         if facts.isEmpty, !first.lookup.isEmpty {
             let hits = known.search(first.lookup)
@@ -164,9 +514,11 @@ public final class Assistant {
         let ids = (wish["tracks"] as? [Any] ?? []).map { "\($0)" }.filter { $0 != "M" }
         let name = (st["tracks"] as? [JSON] ?? []).first { $0["id"] as? String == ids.first }?["name"] as? String ?? ids.first
         // PlugShelf's analyzer shows the same at the same time: the track with an ear of its own, or the master, on which it plays alone
-        let own = Ears.show(ids.count == 1 ? name : "", clear: true)
+        let own = Ears.show(ids.count == 1 ? name : "", front: ids.count == 1 && DrumPart.detect(name ?? "") != nil, clear: true)
         defer { if own != nil { Ears.show(nil) } }
-        var r = try Ears.listen {
+        let kind = Drums.tracks(st).first { Drums.id($0) == ids.first }?["kind"] as? String ?? "audio"
+        let source: JSON = ids.isEmpty ? [:] : ["name":ids.count == 1 ? name ?? "Track" : "Solo × \(ids.count)", "kind":ids.count == 1 ? kind : "group","id":ids.count == 1 ? ids[0] : ""]
+        var r = try Ears.listen(source:source) {
             let b = try Bridge.send(["cmd": "run", "actions": [wish], "fingerprint": st["fingerprint"] ?? ""], timeout: 960)
             guard b["ok"] as? Bool == true else { throw BridgeError(b["error"] as? String ?? L("Live hat nichts abgespielt.", "Live played nothing.")) }
             said = (b["done"] as? [String] ?? []).first ?? ""
@@ -256,7 +608,9 @@ public final class Assistant {
         if r["needs_confirmation"] as? Bool == true {
             let question = r["error"] as? String ?? L("Wirklich löschen?", "Really delete?")
             req["confirmed"] = question  // the bridge checks that this still describes the same things
-            let more = actions.count > 1 ? L(" Das sind insgesamt \(actions.count) Schritte.", " That is \(actions.count) steps in total.") : ""
+            let along = Parser(state: st).inside(actions.filter { $0["op"] as? String == "delete_track" }.flatMap { $0["tracks"] as? [String] ?? [] }).compactMap { $0["name"] as? String }
+            let group = along.isEmpty ? "" : L(" Mit der Gruppe verschwinden auch: ", " The group takes along: ") + along.joined(separator: ", ") + "."
+            let more = group + (actions.count > 1 ? L(" Das sind insgesamt \(actions.count) Schritte.", " That is \(actions.count) steps in total.") : "")
             return (Answer(text: question + more, ok: true, pending: req), r)
         }
         return (report(r, req), r)

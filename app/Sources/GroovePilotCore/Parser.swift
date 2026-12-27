@@ -5,8 +5,10 @@ import Foundation
 public struct Parser {
     let tracks: [(id: String, key: String)]
     let selected: String?
+    let state: JSON
 
     public init(state: JSON) {
+        self.state = state
         selected = state["selected_track"] as? String
         tracks = (state["tracks"] as? [JSON] ?? []).compactMap { t in
             guard let id = t["id"] as? String, let n = t["name"] as? String else { return nil }
@@ -16,7 +18,22 @@ public struct Parser {
 
     static func key(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
 
-    static let words = ["null": "0", "eins": "1", "einen": "1", "ein": "1", "zwei": "2", "drei": "3", "vier": "4", "fünf": "5",
+    static let words = small.merging(large) { a, _ in a }
+
+    /// "elf" to "neunundneunzig", "eleven" to "ninety"
+    private static let large: [String: String] = {
+        var out = ["elf": "11", "dreizehn": "13", "vierzehn": "14", "fünfzehn": "15", "sechzehn": "16", "siebzehn": "17", "achtzehn": "18", "neunzehn": "19", "hundert": "100",
+                   "eleven": "11", "thirteen": "13", "fourteen": "14", "fifteen": "15", "sixteen": "16", "seventeen": "17", "eighteen": "18", "nineteen": "19"]
+        let ones = ["ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"]
+        for (i, ten) in ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"].enumerated() {
+            out[ten] = "\(i + 2)0"
+            for (j, one) in ones.enumerated() { out[one + "und" + ten] = "\(i + 2)\(j + 1)" }
+        }
+        for (i, ten) in ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"].enumerated() { out[ten] = "\(i + 2)0" }
+        return out
+    }()
+
+    private static let small = ["null": "0", "eins": "1", "einen": "1", "ein": "1", "zwei": "2", "drei": "3", "vier": "4", "fünf": "5",
                         "sechs": "6", "sieben": "7", "acht": "8", "neun": "9", "zehn": "10", "zwölf": "12", "minus": "-",
                         "dezibel": "db", "halbes": "0.5", "halben": "0.5",
                         "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
@@ -37,8 +54,20 @@ public struct Parser {
         return t.trimmingCharacters(in: .whitespaces)
     }
 
+    /// A sentence runs through a good hundred patterns, so each is only built once.
+    private static func compiled(_ p: String) -> NSRegularExpression? {
+        lock.lock(); defer { lock.unlock() }
+        if let r = cache[p] { return r }
+        guard let r = try? NSRegularExpression(pattern: "^(?:" + p + ")$") else { return nil }
+        if cache.count > 1000 { cache.removeAll() }
+        cache[p] = r
+        return r
+    }
+    nonisolated(unsafe) private static var cache: [String: NSRegularExpression] = [:]
+    private static let lock = NSLock()
+
     static func match(_ p: String, _ s: String) -> [String]? {
-        guard let r = try? NSRegularExpression(pattern: "^(?:" + p + ")$"),
+        guard let r = compiled(p),
               let m = r.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
         return (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: s).map { String(s[$0]) } ?? "" }
     }
@@ -71,7 +100,17 @@ public struct Parser {
     }
 
     public func parse(_ text: String) -> [JSON]? {
+        if let r = text.range(of: Parser.overwriting, options: .regularExpression), r.lowerBound > text.startIndex {
+            guard let l = parse(String(text[..<r.lowerBound])), l.allSatisfy({ Parser.overwritable.contains($0["op"] as? String ?? "") }) else { return nil }
+            return l.map { $0.merging(["overwrite": true]) { $1 } }
+        }
         let s = Parser.clean(text)
+        return rules(text, s) ?? everyday(text, s)
+    }
+
+    private func rules(_ text: String, _ s: String) -> [JSON]? {
+        if !text.contains("?"), !text.contains(";"), let actions = Quick.tracks(s) { return actions }
+        if let result = studio(text, s) { return result }
         // Works on the original text, so the new name keeps its capitals.
         if let r = try? NSRegularExpression(pattern: #"^\s*(?:benenne?|nenne?)\s+den\s+clip\s+(?:in\s+)?(.+?)(?:\s+um)?[.!]?\s*$"#, options: .caseInsensitive),
            let g = r.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let n = Range(g.range(at: 1), in: text),
@@ -82,7 +121,7 @@ public struct Parser {
         let make = "(?:mach|mache|stell|stelle|setz|setze|dreh|drehe|zieh|ziehe|schalte|schalt|nimm|set|turn|make|put|bring|switch) "
         let num = #"(-?\d+(?:\.\d+)?)"#
 
-        if m("stopp?|anhalten|halt|pause") != nil { return [["op": "stop"]] }
+        if m("stopp?|anhalten|halt|pause|höre? auf|aufhören|stop playing") != nil { return [["op": "stop"]] }
         if m("play|start|starte|abspielen|spiel ab|weiter|los") != nil { return [["op": "play"]] }
         if m("aufnahme|aufnehmen|aufnahme starten|starte aufnahme|starte die aufnahme|record") != nil { return [["op": "record"]] }
         if m("rückgängig|mach das rückgängig|mach es rückgängig|rückgängig machen|undo|undo that|zurücknehmen") != nil { return [["op": "undo"]] }
@@ -114,6 +153,7 @@ public struct Parser {
         if m("(?:stoppe?|stop) alle (?:session-?)?clips|alle (?:session-?)?clips stoppen|stop all clips") != nil { return [["op": "stop_clips"]] }
         if m("(?:übersteuert|clippt) (?:etwas|was|irgendwas|irgendetwas|es)|(?:prüfe?|miss|check) (?:die |den |the )?(?:pegel|levels)|is anything clipping") != nil { return [["op": "levels"]] }
         if let g = m(#"(?:\#(make))?(?:den |die |the )?(?:takt|taktart|time signature) (?:auf |to )?(\d+/\d+)"#) { return [["op": "signature", "value": g[0]]] }
+        if let g = m("wie laut ist (.+?)(?: gerade)?|how loud is (.+?)(?: right now)?"), let ids = resolve(g[0] + g[1]) { return [["op": "levels", "tracks": ids]] }
         if m("nächste[rs]? (?:preset|sound|sample|kit|treffer)|next (?:preset|sound|sample)") != nil, let t = selected { return [["op": "load_sound", "tracks": [t], "mode": "next"]] }
 
         func view(_ name: String, _ extra: JSON = [:]) -> [JSON] { [extra.merging(["op": "view", "name": name]) { $1 }] }

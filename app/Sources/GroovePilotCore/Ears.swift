@@ -4,7 +4,7 @@ import Foundation
 enum Ears {
     static var base: String { ProcessInfo.processInfo.environment["PLUGSHELF_URL"] ?? "http://127.0.0.1:47900" }
 
-    private static func call(_ path: String, post: JSON? = nil) throws -> JSON {
+    static func call(_ path: String, post: JSON? = nil) throws -> JSON {
         var r = URLRequest(url: URL(string: base + path)!, timeoutInterval: 6)
         if let post {
             r.httpMethod = "POST"; r.setValue("1", forHTTPHeaderField: "X-PlugShelf")
@@ -21,10 +21,19 @@ enum Ears {
     }
 
     /// Runs `play` while PlugShelf listens to Live and returns what it measured.
-    static func listen(_ play: () throws -> Void) throws -> JSON {
+    static func mixReport(_ st:JSON) throws -> String {
+        let reply = try call("/api/mix/status",post:[:])
+        guard let report = reply["report"] as? String, !report.isEmpty,
+              let key = reply["fingerprint"] as? String, key == st["fingerprint"] as? String else {
+            return L("Bitte in PlugShelf → Song Analysis die Spuren dieses Sets messen.", "Measure this set in PlugShelf → Song Analysis first.")
+        }
+        return report
+    }
+
+    static func listen(source: JSON = [:], _ play: () throws -> Void) throws -> JSON {
         let before = try call("/api/listen")
         if ["waiting", "running"].contains(before["state"] as? String ?? "") { throw BridgeError(L("PlugShelf hört gerade schon selbst zu. Beende die Analyse dort zuerst.", "PlugShelf is already listening. End the analysis there first.")) }
-        _ = try call("/api/listen/start", post: ["kind": "live"])
+        _ = try call("/api/listen/start", post: ["kind": "live", "source":source])
         var st: JSON = [:]
         let mine = { () throws -> Int in try call("/api/listen")["run"] as? Int ?? -1 }
         let run = try mine()

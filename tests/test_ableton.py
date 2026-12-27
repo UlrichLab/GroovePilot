@@ -21,6 +21,37 @@ class Ops(unittest.TestCase):
     def test_number(self):
         self.assertEqual([number(x) for x in ("1.20 kHz", "250 ms", "4.00 : 1", "−6,5 dB", "Bell")], [1200, .25, 4, -6.5, None])
 
+    def content(self, i, lo, hi, own):
+        """What sounds on a track between two beats: (start, end, place inside the source clip)."""
+        return [(c.start_time, c.end_time, c.offset) for c in self.song.tracks[i].arrangement_clips if lo <= c.start_time < hi and c.name == own]
+
+    def test_loop_from_scene(self):
+        for i, n in ((4, 8), (7, 16)): sl = self.song.tracks[i].clip_slots[1]; sl.create_clip(n); sl.clip.name = "L%d" % i
+        before = self.spans(4), self.spans(7)
+        m = {t["id"]: t for t in self.e.handle({"cmd": "material"})["tracks"]}
+        self.assertEqual(m["4"]["slots"], [{"scene": 2, "name": "L4", "playing": False, "warp": True, "bars": 2.0}]); self.assertNotIn("0", m)
+        r = self.ok({"op": "arrange_loop", "scene": 2, "bars": 4, "at_bar": 9, "song_bars": 12, "parts": [{"track": "4", "spans": [[0, 4, 0], [8, 3, 0]]}, {"track": "7", "spans": [[2, 4, 2], [6, 6, 0]]}]})
+        self.assertEqual(r["done"], ["Arrangement ab Takt 9: 8 Clips auf 2 Spuren, 12 Takte"])
+        self.assertEqual(self.content(4, 32, 999, "L4"), [(32, 40, 0), (40, 48, 0), (64, 72, 0), (72, 76, 0)])
+        self.assertEqual(self.content(7, 32, 999, "L7"), [(40, 48, 8), (48, 56, 0), (56, 72, 0), (72, 80, 0)])
+        self.assertEqual((self.spans(4)[0], self.spans(7)[0]), (before[0][0], before[1][0]))
+
+    def test_loop_from_bars(self):
+        t = self.song.tracks[4]; t.arrangement_clips = [fake_live.Clip("lang", False, 0, 48), fake_live.Clip("kurz", False, 48, 4)]
+        self.ok({"op": "arrange_loop", "bar": 5, "bars": 4, "at_bar": 17, "song_bars": 8, "parts": [{"track": "4", "spans": [[0, 8, 0]]}]})
+        self.assertEqual(self.content(4, 64, 999, "lang"), [(64, 80, 16), (80, 96, 16)])
+        self.assertEqual(self.spans(4)[:2], [("lang", 0, 48), ("kurz", 48, 52)]); self.assertEqual(len(self.spans(4)), 4)
+        old = self.spans(4)
+        self.assertIn("überschreiben", self.run_({"op": "arrange_loop", "bar": 5, "bars": 4, "at_bar": 9, "song_bars": 8, "parts": [{"track": "4", "spans": [[0, 8, 0]]}]})["error"])
+        keep, n = t.duplicate_clip_to_arrangement, []
+        def fail(c, at):
+            n.append(at)
+            if len(n) > 4: raise RuntimeError("Live")
+            return keep(c, at)
+        t.duplicate_clip_to_arrangement = fail
+        self.assertFalse(self.run_({"op": "arrange_loop", "bar": 5, "bars": 4, "at_bar": 33, "song_bars": 8, "parts": [{"track": "4", "spans": [[0, 8, 0]]}]})["ok"])
+        self.assertEqual(self.spans(4), old)
+
     def test_notes(self):
         self.ok({"op": "write_notes", "tracks": ["7"], "at_bar": 5, "chords": ["Am7", "F", "G/B"], "name": "A"})
         c = self.song.tracks[7].arrangement_clips[-1]
@@ -87,6 +118,19 @@ class Ops(unittest.TestCase):
         self.ok({"op": "split_pads", "tracks": ["7"]}); new = self.song.tracks[8:13]
         self.assertEqual([x.name for x in new[:4]], ["Snare Drum", "Snare Drum 2", "Snare Drum 3", "Closed Hat"])
         self.assertEqual(len({x.input_routing_channel.display_name for x in new}), 5); self.assertEqual(t.devices[0].chains[2].name, "Snare Drum")
+
+    def test_split_pads_with_layers(self):
+        t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit")); rack = t.devices[0]
+        rack.layer(36, "Kick Sub"); rack.drum_pads[47].chains.append(rack.drum_pads[46].chains[0])  # two sounds on one pad, one sound on two pads
+        done = self.ok({"op": "split_pads", "tracks": ["7"]})["done"][0]; new = self.song.tracks[8:14]
+        self.assertIn("6 Audiospuren", done); self.assertNotIn("stumm", done)
+        self.assertEqual([x.name for x in new], ["Kick 909", "Kick Sub", "Snare 909", "Clap 909", "Closed Hat", "Open Hat"])
+        self.assertEqual(len({x.input_routing_channel.display_name for x in new}), 6); self.assertEqual(rack.chains[-1].name, "Kick Sub")
+
+    def test_split_one_pad_with_layers(self):
+        t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit")); t.devices[0].layer(38, "Snare Noise")
+        done = self.ok({"op": "split_pads", "tracks": ["7"], "chain": "Snare 909"})["done"][0]
+        self.assertEqual([x.name for x in self.song.tracks[8:10]], ["Snare 909", "Snare Noise"]); self.assertIn("Kick 909", done); self.assertNotIn("Noise", done.split("stumm")[-1])
 
     def test_split_some_pads(self):
         t = self.song.tracks[7]; t.devices.insert(0, fake_live.device("909 Core Kit"))

@@ -17,7 +17,7 @@ public final class Knowledge {
         self.topics = topics + controls.sorted { $0.key < $1.key }.flatMap { d, groups in
             groups.map { g in
                 let names = g.controls.map(Knowledge.name)
-                return Topic(title: "\(d): \(names.prefix(8).joined(separator: ", "))", terms: [d] + names, text: g.text)
+                return Topic(title: "\(d): \(names.prefix(8).joined(separator: ", "))", terms: [d] + names, text: (g.sure ? "" : "Erklärung unsicher. ") + g.text)
             }
         }
         for (i, t) in self.topics.enumerated() {
@@ -52,6 +52,19 @@ public final class Knowledge {
             if let r = control.range(of: mark) { return String(control[..<r.lowerBound]) }
         }
         return control
+    }
+
+    func exactControl(_ query: String) -> String? {
+        let key = Parser.key(query)
+        for (device, groups) in controls where key.hasPrefix(Parser.key(device)) {
+            for group in groups {
+                for control in group.controls where Parser.key(device + Knowledge.name(control)) == key {
+                    let note = group.sure ? "" : L("Hinweis: Erklärung unsicher. ", "Unverified explanation. ")
+                    return device + " · " + control + "\n" + note + group.text
+                }
+            }
+        }
+        return nil
     }
 
     static func words(_ s: String) -> [String] {

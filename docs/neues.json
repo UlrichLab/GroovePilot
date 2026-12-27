@@ -1,0 +1,32 @@
+[
+  {
+    "version": "0.7.0",
+    "de": [
+      "Aus einem Loop ein Arrangement: „Mach aus dem Loop ein Arrangement“ teilt die Elemente deiner Spuren in Intro, Groove, Break, Build-up, Drop und Outro auf. Erst kommt der Plan, der Loop bleibt unverändert.",
+      "Songteile selbst bestimmen: „Teile den Loop in Intro, Aufbau, Drop, Break, Drop und Outro“, auch mit Stil und Länge.",
+      "Spuren und Gruppen löschen: „Lösch die Spur Bass“, immer mit Rückfrage.",
+      "Updates: GroovePilot meldet neue Versionen, fragt vor dem Installieren und zeigt danach, was neu ist."
+    ],
+    "en": [
+      "A loop becomes an arrangement: “Make an arrangement out of the loop” spreads the elements of your tracks over intro, groove, break, build-up, drop and outro. You see the plan first, the loop stays as it is.",
+      "Choose the sections yourself: “Split the loop into intro, build up, drop, break, drop and outro”, with a style and a length if you like.",
+      "Delete tracks and groups: “Delete the track Bass”, always with a question first.",
+      "Updates: GroovePilot tells you about new versions, asks before installing and then shows what is new."
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "de": ["15 Voicings mit weicher Stimmführung, zum Beispiel Drop 2, Rootless, Quarten und Upper Structures.", "114 Akkordarten, 113 Skalen und 170 Akkordfolgen.", "Fragen zu Akkorden: „Zeig mir Voicings für Dm7“, „Welcher Akkord ist C E G B?“"],
+    "en": ["15 voicings with smooth voice leading, such as drop 2, rootless, fourths and upper structures.", "114 chord types, 113 scales and 170 chord progressions.", "Questions about chords: “Show me voicings for Dm7”, “What chord is C E G B?”"]
+  },
+  {
+    "version": "0.5.0",
+    "de": ["GroovePilot schreibt Musik ohne KI: einzelne Stimmen und ganze Stücke in 152 Stilen und jeder Tonart.", "Orchester, Streichquartett und andere Besetzungen auf mehreren Spuren, auch als MIDI-Datei."],
+    "en": ["GroovePilot writes music without an AI: single parts and whole pieces in 152 styles and every key.", "Orchestra, string quartet and other ensembles on several tracks, also as a MIDI file."]
+  },
+  {
+    "version": "0.4.1",
+    "de": ["Modus „0 Tokens“ mit vielen festen Befehlen, ganz ohne KI.", "Chains nach Zweck, Drumkits auf eigene Spuren und Fragen zum Set."],
+    "en": ["Mode “0 Tokens” with many fixed commands, without any AI.", "Chains by purpose, drum kits on tracks of their own and questions about the set."]
+  }
+]

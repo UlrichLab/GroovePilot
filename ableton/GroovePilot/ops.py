@@ -10,15 +10,17 @@ import time
 try:
     from .arrange import Arrange
     from .cut import Cut
-    from . import music
+    from . import loopsong, music
     from .util import L, OpError, clips_of, bisect, norm, number, pick, speak
 except ImportError:  # tests load the files directly
     from arrange import Arrange
     from cut import Cut
+    import loopsong
     import music
     from util import L, OpError, clips_of, bisect, norm, number, pick, speak
 
-importlib.reload(music)  # the running surface reloads this file, not that one
+importlib.reload(music)  # the running surface reloads this file, not those
+importlib.reload(loopsong)
 
 COLORS = {
     "red": 0xFF3636, "orange": 0xFFA529, "yellow": 0xFFF034, "green": 0x1AFF2F,
@@ -30,7 +32,7 @@ GRIDS = {"1/4": 1, "1/8": 2, "1/8T": 3, "1/16": 5, "1/16T": 6, "1/32": 8}
 DESTRUCTIVE = ("delete_track", "remove_device", "delete_clip", "clear_range", "delete_scene")
 
 
-class Engine(music.Music, Cut, Arrange):
+class Engine(music.Music, Cut, Arrange, loopsong.LoopSong):
     def __init__(self, get_song, app):
         self._get_song = get_song
         self._app = app
@@ -160,6 +162,8 @@ class Engine(music.Music, Cut, Arrange):
             t = self.tracks()[req["track"]]
             return {"ok": True, "clips": [{"bar": self._bar(c.start_time), "end_bar": self._bar(c.end_time), "from": round(c.start_marker, 3), "loop": [round(c.loop_start, 3), round(c.loop_end, 3)],
                     "looping": bool(c.looping), "audio": bool(c.is_audio_clip), "warp": bool(c.is_audio_clip and c.warping)} for c in clips_of(t)]}
+        if cmd == "material":  # read-only: what a loop consists of
+            return self.material()
         if cmd == "describe":  # read-only: every control of the devices on a track
             out = {}
             for d in self.tracks()[req["track"]].devices:

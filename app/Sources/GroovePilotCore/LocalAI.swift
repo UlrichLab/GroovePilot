@@ -2,8 +2,7 @@ import Foundation
 
 /// A language model on this Mac, run by Ollama. Nothing leaves the Mac and it costs nothing, but it understands less.
 public enum LocalAI {
-    /// Set in the window under the gear; GROOVEPILOT_LOCAL=1 for tests.
-    public static var on: Bool { ProcessInfo.processInfo.environment["GROOVEPILOT_LOCAL"].map { $0 == "1" } ?? UserDefaults.standard.bool(forKey: "localAI") }
+    public static var on: Bool { Provider.current == "Ollama" }
     static var address: String { ProcessInfo.processInfo.environment["GROOVEPILOT_OLLAMA"] ?? "http://127.0.0.1:11434" }
 
     public struct Model { public let name: String, bytes: Int64 }
@@ -17,7 +16,7 @@ public enum LocalAI {
 
     /// The largest model that leaves room for Live (a quarter of the memory), otherwise the smallest there is.
     public static func usable() throws -> (name: String, tight: Bool) {
-        guard let all = models() else { throw BridgeError(L("Ollama läuft nicht. Öffne die App Ollama oder schalte unter dem Zahnrad auf die Online-KI.", "Ollama is not running. Open the app Ollama or switch to the online AI under the gear.")) }
+        guard let all = models() else { throw BridgeError(L("Ollama läuft nicht. Öffne die App Ollama oder schalte oben im Fenster auf die Online-KI.", "Ollama is not running. Open the app Ollama or switch to the online AI at the top of the window.")) }
         let room = Int64(ProcessInfo.processInfo.physicalMemory / 4)
         if let m = all.last(where: { $0.bytes <= room }) { return (m.name, false) }
         guard let m = all.first else { throw BridgeError(L("In Ollama ist noch kein Modell installiert.", "No model is installed in Ollama yet.")) }

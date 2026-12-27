@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\(.*\)<\/string>.*/\1/p' build.sh)
 OUT=build/GroovePilot; ZIP="build/GroovePilot-$VERSION-mac.zip"
-rm -rf build; mkdir -p "$OUT"
+rm -rf "$OUT" "$ZIP" build/work build/universal; mkdir -p "$OUT"  # older apps kept in build/ stay
+grep -q "\"version\": \"$VERSION\"" docs/neues.json || { echo "docs/neues.json says nothing about $VERSION." >&2; exit 1; }
 FLAGS=(-c release --arch arm64 --arch x86_64 --package-path app --scratch-path build/work --product GroovePilot)
 swift build "${FLAGS[@]}"
 cp "$(swift build "${FLAGS[@]}" --show-bin-path)/GroovePilot" build/universal

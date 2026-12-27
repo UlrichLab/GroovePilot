@@ -936,16 +936,17 @@ class Music(object):
         t = ts[0]
         rack = self._drum_rack(t) or self._rack(t, a.get("device"))
         if getattr(rack, "can_have_drum_pads", False):
-            chains = [p.chains[0] for p in rack.drum_pads if p.chains]
+            chains = []
+            for p in rack.drum_pads:  # layers of a pad are chains of their own, and one chain can sit on several pads
+                chains += [c for c in p.chains if c not in chains]
         else:
             chains = list(rack.chains)
         every = list(chains)
         if a.get("chain"):
             chains = []
             for x in str(a["chain"]).split(","):
-                c = self._chain(t, x.strip(), rack.name)[0]
-                if c not in chains:
-                    chains.append(c)
+                c, pad = self._chain(t, x.strip(), rack.name)
+                chains += [y for y in (pad.chains if pad else [c]) if y not in chains]
         if not chains:
             raise OpError(L("In %s sind keine Sounds") % rack.name)
         if len(chains) > 32:

@@ -93,14 +93,14 @@ kreativen Entscheidungen. GroovePilot soll Live bis ins Detail kennen, ohne Hand
 | Wunsch | Stand |
 | --- | --- |
 | Auf GitHub als GroovePilot, ausführliche README, Tags, Icon, keine Nennung der KI | ✅ |
-| Fertiger Download ohne private Spuren | ✅ Version 0.1; der jetzige Stand hat noch kein Release |
+| Fertiger Download ohne private Spuren | ✅ Version 0.1 und 0.7.0 |
 | Mit einer anderen KI oder in einer Cloud-Umgebung weiterarbeiten können, mit allem Wissen | ✅ diese Datei |
 
 ## Die Ebenen
 
 | Ebene | Was | KI-Kosten |
 | --- | --- | --- |
-| 1 | `Parser.swift`: feste Regeln für klare Befehle, auch für Ansichten und Scharfschalten | keine |
+| 1 | Feste Regeln für ganze Sätze: `Parser.swift` (Grundbefehle, Ansichten), `Quick.swift` und `Studio.swift` (Spuren, Clips, Noten, Geräte), `Everyday.swift` (Lautstärke ohne Zahl, Farben, Namen, Gruppen, Songteile, Fragen zum Set), `ChainCommands.swift`, `Drums.swift`, `MixRacks.swift` (PlugShelf und Drumkits). Liste für Nutzer: `Befehle.txt` | keine |
 | 2 | `Habits.swift`: Sätze, die die KI einmal richtig verstanden hat. Spurnamen und eine einzelne Zahl sind austauschbar: aus „Nimm die Snare ein bisschen zurück“ folgt auch die Kick. „Rückgängig“ direkt danach vergisst den Satz. Löschen, Aufnehmen und Kreatives werden nie gelernt. Liegt in `learned.json` neben `assistant.json` | keine |
 | 3 | `Context.swift` und `Brain.swift`: Die KI bekommt nur passende Regelthemen, ähnlich klingende Plug-ins und das Set ohne Standardwerte. Fehlt ihr etwas, fordert sie es mit `need` nach; die dritte Runde schickt alles | klein |
 | 4 | Wissensartikel und das gründlichere Modell, nur für Fragen und schwierige Fälle | größer |
@@ -140,6 +140,21 @@ erst zeigen, was es zusätzlich spart.
 10. Drum-Sounds und Plug-in-Ausgänge auf eigene, scharfe Spuren in einer Gruppe; Ansichten.
 11. Weft geprüft, Ebenen und Schalter für die lokale KI gebaut.
 
+**27. Dezember, abends: 0.4.0, 0.4.1, 0.5.0, 0.6.0 und 0.7.0**
+
+- 0.4.0 kam von einer anderen KI: Modus „0 Tokens“ (`Provider`, intern `Off`), viele feste Regeln, Chains nach Zweck, Drumkits, Mixracks aus PlugShelfs Messung, Mikrofon mit zwei Sprachen.
+- 0.4.1 behebt Fehler daraus und ergänzt `Everyday.swift`. Behoben: Chain-Namen mit einem Zweckwort luden eine andere Chain; „namens“ landete im Markernamen; „überschreiben“ wurde nicht verstanden; „Hör …“ und „… Kette …“ kamen nicht bei der KI an; „Rückgängig“ nach Kits und Chains vergaß einen gelernten Satz; Kit-Texte gab es nur auf Deutsch; Text vor einer Sprechpause ging verloren.
+
+- 0.5.0 schreibt Musik ohne KI: 152 Stile, 158 Akkordfolgen, 64 Skalen, 70 Instrumente, einzelne Stimmen und ganze Stücke mit Abschnitten, Clips und Markern auf mehreren Spuren. Alles sind Regeln und Tabellen, nichts ist gelernt. Geprüft mit Tests und am simulierten Set, noch nicht im echten Live und nicht nach Gehör. Kontakt-Presets über Lives Browser zu laden ist ebenfalls noch nicht erprobt.
+
+- 0.6.0 bringt Voicings und Akkordwissen nach Tonal (MIT, siehe `docs/THIRD-PARTY.md`): 15 Voicings mit Stimmführung über die ganze Folge, 114 Akkordarten, 113 Skalen, 170 Folgen, Arpeggio-Reihenfolgen, euklidische Rhythmen und Fragen zu Akkorden. Jazz, Neo Soul und verwandte Stile spielen von selbst Rootless-Voicings. Geprüft mit Tests und am simulierten Set, nicht nach Gehör.
+
+- 0.7.0 löscht Spuren und Gruppen per Satz mit Rückfrage (`Parser.deletion`) und macht aus einem Loop auf mehreren Spuren ein Arrangement (`LoopSong.swift` plant, `loopsong.py` kopiert). Am simulierten Set geprüft. `Updater.swift` sucht neue Versionen auf GitHub, fragt, prüft Prüfsumme, Signatur und Version, tauscht App und Live-Dateien und zeigt danach `docs/neues.json`. Namen der Online-Programme stehen nur noch lokal in `assistant.json`.
+
+**Regel für neue Sätze:** drei Ergebnisse. Kein Treffer geht an die nächste Regel und am Ende an die KI. Erkannt, aber so nicht möglich, bekommt eine Antwort (`Parser.note`). Gültig ist nur der ganze Satz mit eindeutigen Spuren. Immer auch Gegenbeispiele testen. Was Live im Zustand schon meldet, beantwortet `Parser.answer`.
+
+**Noch ohne KI möglich, aber nicht gebaut:** Sends und Routing, Geräte entfernen und Regler setzen, Sidechain, zwei Befehle in einem Satz.
+
 ## Was als Nächstes ansteht
 
 1. **Lokale KI wirklich messen**, mit Zustimmung der Projektleitung und wenn Live geschlossen ist: `GROOVEPILOT_LOCAL=1 tests/saetze.sh …`. Verständnis, Tempo und
@@ -147,9 +162,9 @@ erst zeigen, was es zusätzlich spart.
    der Platte und die Zustimmung zum Download. Apples eingebautes Modell meldete sich auf dem Mac als „noch nicht bereit“ und wäre eine Alternative ohne eigenen Download.
 2. **Weiter sparen:** Das JSON-Schema mit allen Feldern geht noch bei jeder Anfrage mit, es ließe sich nach Themen aufteilen. Mehr häufige Sätze in den Parser.
    Themen in `Context.swift` nachschärfen, wo die KI nachfordern muss.
-3. **Im echten Live prüfen:** Chain laden, einzelne Spur im Analyzer, Kennlinie in „Freq Charts“, übrige Ansichten, Gruppieren direkt im selben Satz wie die Ausgänge,
+3. **Im echten Live prüfen:** Musik schreiben mit Klängen und Kontakt-Presets, nach Gehör; Chain laden, einzelne Spur im Analyzer, Kennlinie in „Freq Charts“, übrige Ansichten, Gruppieren direkt im selben Satz wie die Ausgänge,
    Ton der Einzelspuren, ein großes echtes Projekt, die Spracheingabe im Alltag.
-4. **PlugShelf 0.15.0** mit den zwei Ergänzungen veröffentlichen, wenn die Projektleitung es sagt.
+4. **PlugShelf** (lokal inzwischen 0.16.0, mit den zwei Ergänzungen und der Messung ganzer Sets) veröffentlichen, wenn die Projektleitung es sagt.
 5. Danach neue Version und Release von GroovePilot, wenn die Projektleitung es sagt.
 
 **Ideen aus der Aufgabenliste und dem Vergleich, noch nicht gebaut:** Warp-Marker, Simpler und Slicing, Automation in Session-Clips, Tempowechsel, Geräte kopieren und an eine
@@ -193,6 +208,18 @@ sentence ─ Parser (rules) ─────────────┐
 | `…/Context.swift` | Topics of the prompt with the words that call for them, shortlist of plug-ins, shortened set |
 | `…/Brain.swift` | Prompt, JSON schema and the list of allowed operations, call of the AI program |
 | `…/LocalAI.swift` | The same request to Ollama on `127.0.0.1:11434`; picks the largest model up to a quarter of the memory, else the smallest |
+| `…/Theory.swift` | Scales, chords, numerals (`V7/ii`, `IV^3` for an inversion, `V7@1` over a pedal), spelling, seeded dice |
+| `…/Styles.swift` | Tables: progressions, drum patterns, bass and chord figures, styles. A new style is one row; its extra progressions go into `more` |
+| `…/Orchestra.swift` | Instruments with ranges and Live sounds, ensembles with the role of every seat |
+| `…/Composer.swift` | Writes notes: four-part voices, chords, bass, tune, drums, MIDI file |
+| `…/ChordTypes.swift` | Chord symbols, their notes and other spellings |
+| `…/Voicing.swift` | Voicings: templates per chord family, spacings, low interval limits, best path through all chords, usual voicing of a style. A new voicing is one row in `styles` and its `forms` |
+| `…/Harmony.swift` | Questions about chords: notes, names, matching scales, tensions, substitutes, borrowed chords |
+| `…/Form.swift` | Families of styles, sections of a whole piece, inner voices, ostinato, acid lines, rolls, chords for the other mode |
+| `…/Muse.swift` | Sentence to `MusicWish`, wish to parts, parts to operations; questions about music. The whole sentence must be understood, else it returns nil |
+| `…/LoopSong.swift` | Loop to song: reads the sentence, finds out what each track is, plans the sections, asks. The copying is `op_arrange_loop` in `ableton/GroovePilot/loopsong.py` |
+| `…/Updater.swift` | New versions: check, install, what is new. `--check-update` in the terminal shows what it finds |
+| `…/Kontakt.swift` | Finds the owner's Kontakt presets by name. Never put anybody's library list into the repo |
 | `…/LiveWindow.swift` | What only Live's window offers: grouping, track widths, zoom |
 | `…/Bridge.swift` | Connection to Live; port and key are in `~/Library/Application Support/GroovePilot/bridge.json` |
 | `…/Ears.swift` | Listening through PlugShelf, its Live Analyzer and Freq Charts |
@@ -251,14 +278,13 @@ For the layers: `GROOVEPILOT_USAGE=FILE` writes a line with the tokens of every 
 
 AI answers vary: a sentence that fails once is worth a second run, but look for a cause in the code first.
 After changing Python files run `./install.sh`; `python3 tests/live.py '{"cmd": "reload"}'` loads them without restarting Live.
-Release: raise the version in `build.sh`, run `./release.sh` (it stops when it finds traces of the Mac), then create the release.
+Release: raise the version in `build.sh`, write what is new into `docs/neues.json` (German and English, shown in the app), run `./release.sh` (it stops when it finds traces of the Mac), then create the release. The updater in the app only accepts tag `v<version>` with the file `GroovePilot-<version>-mac.zip` as made by the script, so keep both names.
 
 ## State on 27 December 2026
 
-Version 0.1 is released. Everything since then is in `main` without a release: chains, frequency knowledge, analyzer and Freq Charts, tracks for
-drum sounds and plug-in outputs, groups, views, the layers and the local AI. Results of the last run: 42 Python tests and 14 Swift tests
-pass (2 more need PlugShelf). Sentences: `saetze` 57/57, `musik` 28/29, `ansichten` 8/8, `ausgaenge` 6/6, `sentences` 19/19, `chains_en` 4/4, `fragen` 19/20,
-`chains` 10/12.
+Version 0.7.0 is released, the first one that updates itself; 0.1 came before it. Results of the last run: 46 Python tests and 81 Swift tests pass
+(2 more need PlugShelf). The sentence lists that need an AI were last run before 0.4: `saetze` 57/57, `musik` 28/29, `ansichten` 8/8, `ausgaenge` 6/6,
+`sentences` 19/19, `chains_en` 4/4, `fragen` 19/20, `chains` 10/12.
 
 AI answers vary, so a failed sentence was repeated with the version before the layers. These vary there just as much: "Such ein Preset mit Pluck"
 (loads at once instead of listing), "Wo sitzt bei der Snare das Matschige …" (listens instead of answering), "Lad mir eine Mastering-Kette …" (asks before

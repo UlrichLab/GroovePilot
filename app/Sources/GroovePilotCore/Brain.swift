@@ -31,11 +31,11 @@ public enum Brain {
         return String(data: try! JSONSerialization.data(withJSONObject: root), encoding: .utf8)!
     }
 
-    private static let inGerman = "\n\nThe app is set to German: always write reply in German, addressing the user with du."
+    private static let inGerman = "\n\nInput may mix German and English studio terms. The app is set to German: always write reply in German, addressing the user with du."
     private static let inEnglish = """
 
 
-    The app is set to English: always write reply in plain English, whatever language the articles, the set or earlier messages are in. The text comes from English speech recognition, so expect misheard names there too ("base" = Bass, "cake" = Kick, "read verb" = Reverb).
+    The app is set to English: always write reply in plain English, whatever language the articles, the set or earlier messages are in. Input may mix English and German studio terms, so expect misheard names there too ("base" = Bass, "cake" = Kick, "read verb" = Reverb).
     The studio rules above hold for English words as well: "a bit" = 1.5 dB, "a lot" = 4 dB; "bars 9 to 12" includes bar 12; "arm" = arm; "fade in/out" = automate volume; "later/right" is positive, "earlier/left" negative; in English "B" is the note B.
     The built-in articles are written in German: lookup phrases must still contain the German words beside Live's English names ("Automation zeichnen", "Clip konsolidieren", "Warp Modes Complex Pro").
     """
@@ -180,9 +180,13 @@ public enum Brain {
         prompt += "<request>\(text)</request>"
         if let failure { prompt += "\n<previous_attempt>\(failure)</previous_attempt>\nThe set above is the state after that attempt. Return only the actions still needed, corrected." }
         let system = Context.instructions(topics, plugins: complete) + "\n\n" + Context.note + (Language.english ? inEnglish : inGerman)
-        if LocalAI.on { return try LocalAI.ask(system: system, prompt: prompt, schema: schema) }
+        guard Provider.current != "Off" else { throw BridgeError(L("KI ist aus.", "AI is off.")) }
+        if Provider.current == "Ollama" { return try LocalAI.ask(system: system, prompt: prompt, schema: schema) }
 
-        guard let setup, let tool = setup["tool"] as? String else {
+        let second = Provider.current == "Online2"
+        let setup = Brain.setup ?? [:]
+        guard let tool = (second ? Provider.second : setup)?["tool"] as? String else {
+            if second { throw BridgeError(L("Das zweite KI-Programm fehlt. Trag es unter „second“ in „assistant.json“ ein, wie in der README beschrieben.", "The second AI program is missing. Enter it under “second” in “assistant.json” as the README describes.")) }
             throw BridgeError(L("Für freie Sätze fehlt noch das KI-Programm. Trag es in „assistant.json“ ein, wie in der README beschrieben. Einfache Befehle gehen auch ohne.",
                                 "Free sentences need an AI program. Enter it in “assistant.json” as the README describes. Simple commands work without it."))
         }
@@ -190,24 +194,39 @@ public enum Brain {
         p.executableURL = URL(fileURLWithPath: NSString(string: tool).expandingTildeInPath)
         p.arguments = ["-p"] + ((setup[thorough ? "thorough" : "fast"] as? String).map { ["--model", $0] } ?? []) + ["--tools", "", "--strict-mcp-config", "--setting-sources", "",
                        "--no-session-persistence", "--output-format", "json", "--system-prompt", system, "--json-schema", schema]
+        var input = prompt
+        if second {
+            p.arguments = ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
+                           "--sandbox", "read-only", "--disable", "shell_tool", "--disable", "unified_exec",
+                           "-c", "web_search=\"disabled\"", "-"]
+            input = "Do not use tools. Return only a JSON object matching this schema, without Markdown.\n" + schema + "\n" + system + "\n" + prompt
+        }
         var env = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "SHELL"].contains($0.key) }
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
         env["MAX_THINKING_TOKENS"] = "0"
         p.environment = env
-        p.currentDirectoryURL = FileManager.default.temporaryDirectory
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        p.currentDirectoryURL = folder
         p.standardOutput = out
         p.standardInput = inp
         p.standardError = FileHandle.nullDevice
         try p.run()
         let killer = DispatchWorkItem { p.terminate() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: killer)
+        let payload = Data(input.utf8)
         DispatchQueue.global().async {
-            try? inp.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
+            try? inp.fileHandleForWriting.write(contentsOf: payload)
             try? inp.fileHandleForWriting.close()
         }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         killer.cancel()
+        if second {
+            guard p.terminationStatus == 0 else { throw BridgeError(L("Das KI-Programm ist nicht erreichbar. Anmeldung und Verbindung prüfen.", "The AI program cannot be reached. Check sign-in and connection.")) }
+            return try Provider.decode(data, schema: schema)
+        }
         let r = (try? JSONSerialization.jsonObject(with: data)) as? JSON
         if let log = ProcessInfo.processInfo.environment["GROOVEPILOT_USAGE"], let u = r?["usage"] as? JSON,  // for the tests: what a request cost
            let line = try? JSONSerialization.data(withJSONObject: ["text": text, "thorough": thorough, "prompt": prompt.count, "usage": u, "usd": r?["total_cost_usd"] ?? 0], options: .sortedKeys),

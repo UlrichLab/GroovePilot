@@ -1,0 +1,214 @@
+GroovePilot 0.7.0  |  Befehle ohne Sprachmodell
+
+Im Hauptfenster „0 Tokens“ wählen. Unbekannte Formulierungen werden dann abgelehnt. Die anderen drei Modi probieren ebenfalls zuerst lokale Regeln und gelernte Sätze. Erst danach fragen sie ein Modell. Auch Ollama verarbeitet Tokens.
+
+Die Beispiele sind einzelne Befehle. Ersetze Bass und Kick durch eindeutige Spurnamen. Bei Clip-Befehlen zuerst den Clip auswählen. „Neu“ kennzeichnet Ergänzungen in 0.2.1.
+
+01  Set abfragen · neu
+• „Spurliste“ zeigt die von Live gemeldeten Spuren einschließlich Returns und Main.
+• „Welches Tempo?“ zeigt BPM.
+• „Aktuelle Spur“ oder „Geräteliste“ zeigt die ausgewählte Spur und ihre Geräte.
+
+02  Spuren
+• „Leg mir zwei MIDI-Spuren und eine Audiospur an“ oder „Erstelle eine Return-Spur“. Bis 16 Spuren je direktem Sammelbefehl.
+• Neu · „Erstelle eine MIDI-Spur namens Bass“ geht auch mit Audio- und Return-Spuren.
+• Neu · „Wähle die Spur Bass aus“ und „Dupliziere Spur Bass“.
+• Neu · „Benenne Spur Bass in Sub Bass um“.
+• Neu · „Färbe Spur Bass blau“ oder „Färbe Clip rot“. Farben sind Rot, Orange, Gelb, Grün, Türkis, Blau, Lila, Pink, Grau, Weiß und Schwarz.
+
+03  Mixer und Aufnahme
+• „Bass stumm“, „Bass nicht mehr stumm“, „Solo Bass“, „Bass Solo aus“, „Alle Solos aus“.
+• „Kick und Bass 2 dB leiser“, „Bass 1,5 dB lauter“, „Bass auf minus 6 dB“.
+• „Bass 20 links“, „Bass 30 rechts“, „Bass mittig“. Live-Skala von 0 bis 50 je Seite.
+• Neu · „Lösch die Spur Bass“, „Lösch die Spuren Kick und Bass“, „Lösch die ausgewählte Spur“. Löschen erfordert Bestätigung. Das Wort Spur oder Gruppe muss dabei sein. Bei einer Gruppe nennt die Rückfrage alle Spuren, die mit verschwinden.
+• „Bass scharf“, „Bass unscharf“, „Starte die Aufnahme“, „Stopp“. Aufnahme kann vorhandene Takes verändern.
+• „Punch von Takt 9 bis 12 ein“, „Prüfe die Pegel“. Die Pegelmessung startet Wiedergabe.
+• Neu · „Monitoring Bass auto“. Auch in und aus.
+• Neu · „Neue Take-Lane für Bass“, „Overdub an“, „Overdub aus“.
+• Neu · „MIDI einfangen“ übernimmt die zuletzt gespielten Noten, falls Live sie gepuffert hat.
+• Neu · „Aufnahmequantisierung auf 1/16“ oder „Aufnahmequantisierung aus“.
+
+04  Transport, Marker und Session
+• „Play“, „Stopp“, „Rückgängig“, „Wiederherstellen“, „Metronom an“, „Metronom aus“.
+• „Tempo auf 126“, „Taktart auf 3/4“, „Geh zu Takt 33“.
+• „Loop Takt 9 bis 16“, „Loop an“, „Loop aus“. Der letzte genannte Takt zählt mit.
+• „Setz einen Marker“, „Nächster Marker“, „Vorheriger Marker“.
+• Neu · „Setz einen Marker Refrain bei Takt 33“. Ein vorhandener Marker dort wird umbenannt.
+• Neu · „Starte ab Takt 17“, „Neue Szene“, „Erstelle eine Szene namens Intro“, „Dupliziere Szene 3“.
+• „Starte Szene 3“, „Stoppe alle Clips“.
+• Neu · „Zurück zum Arrangement“ schaltet von Session-Wiedergabe zurück. „Arrangement“ wechselt nur die Ansicht.
+
+05  Clips
+• „Dupliziere den Clip“, „Kopier den Clip auf Takt 33“, „Verschieb den Clip auf Takt 9“.
+• „Benenne den Clip in Strophe 1 um“, „Lösch den Clip“. Löschen erfordert Bestätigung.
+• Neu · „Erstelle einen MIDI-Clip auf Bass ab Takt 9 für 4 Takte“. Erzeugt einen leeren Clip auf einer MIDI-Spur im freien Arrangement-Bereich.
+• Neu · „Teile den Clip bei Takt 5“ für einen Arrangement-Clip.
+• Neu · „Clip aktivieren“, „Clip deaktivieren“, „Clip 2 Halbtöne hoch“, „Clip 3 Halbtöne tiefer“.
+• Neu · „Clip-Gain auf minus 3 dB“, „Warp an“, „Warp aus“ für Audio.
+• Neu · „Clip-Loop an“, „Clip-Loop aus“, „Clip-Loop auf 4 Takte“. Audio benötigt dafür Warp.
+• Neu · „Quantisiere den Clip auf 1/16 mit 80 Prozent“. Ohne Stärke gilt 100 %. Raster für Clip und Aufnahme sind 1/4, 1/8, 1/8T, 1/16, 1/16T und 1/32.
+
+06  MIDI-Noten · neu
+Diese Befehle betreffen alle Noten im ausgewählten MIDI-Clip, auch wenn nur einzelne Noten markiert sind.
+• „Velocity auf 97“ setzt die Anschlagstärke von 1 bis 127.
+• „Notenlänge 150 Prozent“ verlängert relativ zur bisherigen Länge.
+• „Noten legato“ verbindet die Noten bis zum nächsten Einsatz.
+• „Humanize 20 Prozent“ variiert Timing und Anschlagstärke zufällig.
+• „Wahrscheinlichkeit 75 Prozent“ setzt die Abspielwahrscheinlichkeit.
+• „MIDI-Loop verdoppeln“ dupliziert den Loop-Inhalt.
+
+07  Geräte und Wissen
+• Neu · „Lade EQ Eight auf Bass“, „Setz einen Compressor auf den Bass“, „Utility auf Bass aus“, „Utility auf Bass an“.
+• Direkt erkannte Gerätenamen, sofern in deiner Live-Version verfügbar
+  EQ Eight, EQ Three, Compressor, Glue Compressor, Utility, Saturator, Limiter, Reverb, Delay, Echo, Auto Filter, Drum Buss, Gate, Chorus-Ensemble, Phaser-Flanger, Hybrid Reverb, Spectrum, Tuner, Pedal, Amp, Redux, Roar, Multiband Dynamics, Channel EQ, Auto Pan.
+• „Nächstes Preset“ setzt eine bestehende Suche auf der ausgewählten Spur fort.
+• „Wissen: Compressor Attack“ oder gesprochen „Wissen Compressor Attack“ sucht im eingebauten Nachschlagewerk. „Wissen: Warping“ sucht Artikel.
+• „PlugShelf: Clean Pop Vocal“ sucht lokal bis zu fünf Chains. Die Suche lädt keine Chain.
+
+08  Fenster und Ansichten
+• „Session“, „Arrangement“, „Browser an“, „Mixer aus“, „Sends an“, „Returns aus“.
+• „Clip-Ansicht an“, „Geräte-Ansicht an“, „Detailansicht aus“, „Übersicht an“.
+• „Vollbild“, „Reinzoomen“, „Rauszoomen“, „Spuren schmaler“, „Spuren in normaler Breite“.
+• „Alle Gruppen einklappen“ oder „Alle Gruppen ausklappen“.
+• Einige Ansichten brauchen die macOS-Bedienungshilfen. Nach einem Update im Zahnrad prüfen.
+
+09  Nur unter bestimmten Bedingungen tokenfrei
+• Bereits gelernte, eindeutige Formulierungen können bei passendem Set lokal wiederholt werden. Das gilt etwa für bestimmte Send-, Routing- oder Gerätebefehle. Neue Formulierungen sind nicht garantiert.
+• Schrittweise eingeben. „Bass 2 dB leiser“ und danach „Kick stumm“ funktionieren einzeln. Als ein Satz kann das ein Modell brauchen.
+• Die lokale Suche braucht kein Modell. Bei einem späteren Wechsel zu einer Online-KI können vorherige Befehle Teil des Kontexts sein. Über Zahnrad → Neuer Kontext lässt sich der Gesprächsverlauf vorher leeren. Gelernte Regeln bleiben erhalten.
+
+10  In der Regel noch mit Modell
+• Freie Klangwünsche, persönliche Mixberatung, Interpretation einer Audioanalyse und komplexe Rückfragen.
+• Neue Melodien, Akkorde und Drum-Patterns nach freier Beschreibung.
+• Beliebige Plug-ins, konkrete Geräteparameter, Rack-Ketten, komplexe Kombinationen mehrerer Chains.
+• Komplexe Routings, Sends, Sidechain, Automation, Warp-Modi und kombinierte Bearbeitungen.
+• Mehrdeutige Spurnamen, unklare Mengen und freie Synonyme. Im Zweifel die Spur eindeutig benennen.
+
+11  Aktuelle Grenzen auch mit Modell
+• GroovePilot kann derzeit kein Set speichern oder exportieren, Spuren einfrieren oder echte Clip-Fades setzen.
+• Vorhandene Automationskurven lassen sich nicht auslesen oder löschen.
+• Bei Plug-ins stehen nur in Live zugängliche Parameter zur Verfügung. Beliebige grafische Bedienelemente sind nicht allgemein fernsteuerbar.
+
+12  Deutsch und Englisch · neu in 0.2.2
+• Die Texteingabe akzeptiert beide Sprachen ohne Umschalten. Beispiele sind „Mute die Kick“, „Turn den Bass zwei dB down“ und „Load EQ Eight auf Bass“.
+• DE und EN bestimmen Oberfläche, Antwortsprache und die primäre Sprache für das Mikrofon.
+• Zahnrad → Mikrofon DE + EN (Beta) nutzt beide lokalen Spracherkenner. Bei verschiedenen Interpretationen oder unvollständiger Erkennung wählst du eine Fassung aus oder verwirfst sie. Zwei Erkenner können mehr Rechenleistung brauchen. Sie führen keine Wort-für-Wort-Übersetzung durch.
+• Die Online-Programme aus „assistant.json“ nutzen ihre eigene Anmeldung. Ollama benötigt die laufende App und ein installiertes Chatmodell. Die Auswahl im Hauptfenster gilt für freie Befehle.
+
+13  PlugShelf-Chains · neu in 0.2.3
+• PlugShelf öffnen. Die nachfolgenden Befehle laufen lokal, auch wenn ein Online-Programm ausgewählt ist.
+• „Zeig mir drei warme Vocal-Chains“ oder „Zeig mir drei Chains für Techno Kick“ sucht nach Beschreibung. Die angezeigte Reihenfolge gilt für die nächste Auswahl.
+• „Nimm die zweite auf Lead Vocals“ lädt Nummer 2 als Rack auf diese Spur. „Lade Chain 1“ nutzt die in Live ausgewählte Spur. Bei fehlenden Plug-ins fragt GroovePilot nach.
+• „Lade die Chain Clean Pop Vocal auf Lead Vocals“ lädt einen eindeutigen Namen direkt. Bei ähnlichen Treffern erscheint eine Vorschlagsliste.
+• „Hör dir Lead Vocals an und schlag mir drei Chains vor“ spielt die Spur vorübergehend einzeln ab (acht Takte, mindestens 14 Sekunden). Für aussagekräftige Ergebnisse an einer Stelle mit Ton starten. Die Spurbezeichnung bestimmt die Vorauswahl. GroovePilot nutzt die Befunde der PlugShelf-Analyse und die Zuordnung zum Einsatzzweck. Das ist eine Heuristik und kein Hörvergleich fertig geladener Racks.
+• „Show me three warm vocal chains“ und „Take the second on Lead Vocals“ funktionieren auch. Über Neuer Kontext löschst du die Auswahl.
+
+14  Nach Zweck laden und Empfehlungen übernehmen · neu in 0.2.4
+• „Zeig mir drei warme Vocal-Chains“ sucht in der PlugShelf-Kategorie Warmth & colour für Gesang.
+• „Lade eine Chain für mehr Wärme auf Lead Vocals“ und „Lade eine Punch-Chain auf Kick“ bauen direkt den bestplatzierten passenden Treffer ein. Benenne die Spur eindeutig. Ohne Ziel gilt die in Live ausgewählte Spur.
+• „Lade eine Chain nach Purpose Glue auf Drum Bus“ nimmt die englische Kategorie direkt. Ist der Spurtyp unklar, wähle aus der Liste per Nummer. Persönliche Chains ohne Kategorie bleiben über ihren Namen erreichbar.
+• „Analysiere Lead Vocals“, „Analysiere die ausgewählte Spur“ oder „Analysiere den Mix“ misst den Ton über PlugShelf. Die Wiedergabe startet für die Messung. Bei einem verwertbaren Befund folgen der Grund und bis zu drei Vorschläge. Eine Analyse allein fügt kein Rack ein.
+• „Lade die Empfehlung“ nimmt den ersten Vorschlag und die ursprünglich analysierte Spur, selbst wenn du danach eine andere auswählst. Nach einem Umbau der Spurliste bitte neu analysieren. „Nimm die zweite auf Lead Vocals“ wählt gezielt eine Alternative.
+• PlugShelf vergleicht das Spektrum mit der zum erkannten Instrument oder Mix passenden Kurve. Bei unklarer Zuordnung kann GroovePilot nur eine grobe Orientierung bieten. Bei Phasenproblemen zuerst die Monosumme prüfen. Die Vorschläge werden nicht vorab als Rack probegehört.
+
+Die 13 PlugShelf-Kategorien und Beispiele für deutsche Suchbegriffe
+• Complete channel or master – Komplettbearbeitung
+• Clean up & tame – Aufräumen, Resonanzen, Zischlaute
+• Level & control – Pegel, Dynamik, Kompression
+• Punch & attack – Druck, Transienten
+• Glue – Zusammenhalt
+• Tone & EQ – Präsenz, EQ, Klarheit
+• Warmth & colour – Wärme, Sättigung, Farbe
+• Amps, dirt & lo-fi – Verzerrung, Lo-Fi
+• Space & echo – Raum, Hall, Delay
+• Width & movement – Breite, Bewegung
+• Tuning & pitch – Tonhöhe, Intonation
+• Loudness – Lautheit
+• Sound design & effects – Sounddesign, Spezialeffekte
+
+15  Drumkits und Resonanzen · neu in 0.3.0
+• „909 vorbereiten aus 909 Quelle“ teilt ein vorhandenes Drum Rack nach belegten Pads auf. Die Quelle bleibt als MIDI-Spur in der Gruppe und geht auf Sends Only. Die neuen Audiospuren sind auf Monitoring In und scharfgeschaltet. Noch keine Audioaufnahme.
+• „909 vorbereiten aus Plugin Drumcomputer“ nutzt die in Live verfügbaren Einzelausgänge des Plug-ins auf der MIDI-Spur Drumcomputer. Der Hauptausgang bleibt aktiv. Prüfe, ob die Summe doppelt zu hören ist.
+• „909 Spuren: Kick=Track 1, Ride=Track 2“ ordnet vorhandene Audiospuren zu, benennt sie nach Bestätigung um und gruppiert sie. Nutze die tatsächliche Belegung deiner Hardware. Ein Summensignal allein lässt sich so nicht in Einzelinstrumente zerlegen.
+• „808 Eingänge: Kick=1, Snare=2“ legt Audiospuren mit diesen Mono-Eingängen an. Ext. In muss in Live verfügbar sein. Monitoring Auto, zum Mithören ggf. scharfschalten. Bei einem Fehler können bereits angelegte Spuren bestehen bleiben.
+• „909 Samples: Kick=Kick-909, Ride=Ride 909“ nutzt die exakten Sample-Namen in Lives Browser. Je eine neue Audiospur mit einem Session-Clip in Szene 1. Keine automatische Wiedergabe. Eingänge, Samples und manuelle Zuordnungen am besten eintippen.
+• Alle Beispiele funktionieren als Befehlsform mit 909, 808, 606, 727 oder Drums. Quellen müssen im Set vorhanden sein. Für die Gruppierung benötigt GroovePilot macOS-Bedienungshilfen. Die App fragt vor den Änderungen nach.
+• „909 vorbereiten“ ergänzt in einer bestehenden Gruppe fehlende Geräte anhand eindeutiger Spurnamen. Nummerierte Ausgänge ohne erkennbare Funktion bleiben unangetastet. Unveränderte Gerätenamen helfen, doppelte Geräte zu vermeiden.
+• „Analysiere 909 Ride“ oder „Analysiere 909 Ride 2“ misst über PlugShelf. Vorher sicherstellen, dass auf der Spur ein Signal anliegt. Die Spur wird kurz solo abgehört. Für trockene Messungen auch Master- und Return-Bearbeitung beachten.
+• Anhaltende schmale Spitzen können zum Instrument gehören. Ab 6 dB zeigt GroovePilot bis zu drei PlugShelf-Kandidaten und bei Becken eine EQ-Vorschau in Freq Charts. Bei einem ausgeschalteten EQ Eight mit passenden Standardbändern bietet es bis zu zwei schmale Testabsenkungen an. Erst nach Bestätigung und im Bypass.
+• „EQ Eight auf Ride an“ und „EQ Eight auf Ride aus“ für den Vergleich, wenn der Spurname im Set eindeutig ist.
+• „Wissen: 909 Ride“, „Wissen: 808 Kick“, „Wissen: 606 Hats“, „Wissen: 727 Conga“ und „Wissen: Drums“ rufen lokale Produktionstipps ab.
+
+PlugShelf · Song Analysis → Live Set
+Mixbericht / Mix report / Welche Spuren haben Resonanzen? – letzte Messreihe des Sets, lokal.
+Mixracks / Mix racks – Empfehlungen für den in PlugShelf gewählten Abschnitt anzeigen.
+Lade Mixrack auf Ride 2 / Load mix rack on Ride 2 – nach Vorschau direkt auf die gemessene Spur laden.
+Lade Mixrack #42 – eindeutige ID aus der Liste, auch bei gleichen Namen.
+Lade Mixracks – angebotene Einzelspuren nach Bestätigung. Main und Busse jeweils einzeln laden.
+Racks gelten für die gesamte Spur. Für einen anderen Abschnitt die Messung in PlugShelf wählen.
+
+16  Alltagssätze
+Lautstärke
+• „Bass leiser“ oder „Bass lauter“ ändert 2 dB, „etwas“ oder „ein bisschen“ 1,5 dB, „einen Tick“ 1 dB, „deutlich“ oder „viel“ 4 dB. Auf Englisch „Turn the bass down a bit“.
+• Zahlwörter gehen jetzt bis hundert, zum Beispiel „Bass elf dB leiser“ oder „Bass zwanzig links“.
+Fragen zum Set
+• „Welche Spuren sind stumm?“, auch „auf Solo“ und „scharf“.
+• „Welche Effekte liegen auf dem Bass?“, „Was ist in der Gruppe Drums?“, „Wie viele Spuren gibt es?“.
+• „Wie laut ist der Bass eingestellt?“ nennt Regler und Panorama. „Wie laut ist der Bass?“ misst den Ton und startet dafür kurz die Wiedergabe.
+• „Welche Marker gibt es?“, „Welche Szenen gibt es?“, „Wo bin ich?“, „Welche Tonart?“, „Welche Taktart?“, „Welcher Clip ist ausgewählt?“, „Wie lang ist der Song?“.
+Songteile. Dafür braucht das Set Marker mit Namen.
+• „Geh zum Refrain“, „Spiel ab dem Drop“, „Loop die Strophe“. Ein Teil reicht bis zum nächsten Marker.
+• Bei mehreren gleichen Teilen „Geh zum zweiten Refrain“ oder „Loop den letzten Refrain“. Refrain und Chorus, Strophe und Verse gelten als gleich.
+• „Mach den Loop doppelt so lang“, „Loop halbieren“, „Geh zum Anfang“, „Geh zum Ende“.
+• „Setz einen Marker namens Drop“ an der Abspielposition, „Benenne den Marker Drop in Drop 1 um“, „Lösch den Marker Bridge“.
+Spuren
+• „Kick blau“, „Färbe Kick und Snare rot“, „Mach den Clip grün“.
+• „Benenne Kick in Bassdrum um“, „Nächste Spur“, „Vorherige Spur“.
+• „Gruppiere Kick und Snare als Schlagzeug“. Braucht die macOS-Bedienungshilfen.
+• „Alle Spuren unscharf“, „Alle Spuren nicht mehr stumm“.
+Clips
+• Liegt am Ziel schon ein Clip, fragt GroovePilot nach. „Ja“ oder „überschreiben“ genügt. In einem Satz geht „Kopier den Clip auf Takt 33, überschreiben ist okay“.
+Chains
+• „Lade die Clean Pop Vocal Chain auf Lead Vocals“ lädt genau diese Chain. „Lade eine warme Vocal-Chain auf Lead Vocals“ sucht nach dem Zweck.
+Englisch
+• Drumkit- und Mixrack-Texte folgen der eingestellten Sprache. „Prepare 909 from Drumkit“, „909 inputs: Kick=1“, „Rename track Bass to Sub Bass“, „Play from bar 17“ und „Transpose clip up 2 semitones“ gehen auch.
+
+17  Musik schreiben · erweitert in 0.6.0
+GroovePilot schreibt MIDI nach festen Regeln der Musiklehre, ohne Tokens. 152 Stile, 170 Akkordfolgen, 113 Skalen, 70 Instrumente, alles in jeder Tonart.
+Eine neue Spur legt es sofort an. Bei mehreren Spuren oder einem belegten Platz zeigt es erst den Plan und fragt nach.
+Ganze Stücke mit mehreren Spuren
+• „Erstelle einen Techno-Song in F-Moll“, „Erstelle einen Drum-and-Bass-Song mit 96 Takten“, „Schreib einen Gospel-Song in Eb-Dur“. Mit Abschnitten, etwa Intro, Strophe, Refrain oder Break, Build-up, Drop. Je Abschnitt ein Clip und ein Marker.
+• „Komponiere eine Sinfonie in C-Moll“ schreibt 15 Orchesterspuren in sechs Abschnitten. „Schreib ein Stück für Cello und Violine in D-Moll“, „Komponiere ein Klaviertrio in F-Dur mit Aufbau“.
+• „Schreib ein Streichquartett in G-Moll“ ergibt acht Takte ohne Abschnitte. Weitere Besetzungen: Orchester, Kammerorchester, Streichorchester, Streichtrio, Holzbläser, Blechbläser, Chor.
+• „Mach einen House-Loop mit 8 Takten“, „Schreib Akkorde, Bass und Melodie im Neo-Soul-Stil in Eb-Moll“.
+Aus einem Loop ein Arrangement · neu in 0.7.0
+• „Mach aus dem Loop ein Arrangement“, „Mach aus Szene 2 einen Song“, „Mach aus Takt 1 bis 8 ein Arrangement“. Der Loop braucht Clips auf mindestens zwei Spuren und darf 32 Takte lang sein.
+• „Mach aus dem Loop ein Techno-Arrangement mit 128 Takten“, „Arrangiere den Loop als House ab Takt 33“. Ohne Stil nimmt GroovePilot den Aufbau elektronischer Musik.
+• „Teile den Loop in Intro, Aufbau, Drop, Break, Drop und Outro“ bestimmt die Songteile selbst.
+• GroovePilot erkennt Kick, Drums, Bass, Akkorde, Fläche und Melodie an Spurnamen, Clipnamen und Noten. Heißt eine Spur nur „Audio“, benenne sie vorher um.
+• Erst kommt der Plan mit allen Songteilen, geschrieben wird nach deinem Ja, immer in freien Platz. Der Loop bleibt unverändert, jeder Songteil bekommt einen Marker.
+• Clips werden nur kopiert und gekürzt. Filterfahrten, Fills und Übergänge schreibt GroovePilot dabei nicht.
+Einzelne Stimmen
+• „Schreib eine Melodie für Cello in D-Moll“, „Schreib Akkorde für Klavier in As-Dur“, „Schreib einen Neurofunk-Bass in F-Moll“, „Mach mir einen House-Beat“.
+• Elektronisch: „Schreib eine Acid-Line in A-Moll“, „Schreib House-Stabs in C-Moll“, „Schreib einen Trance-Lead“, „Schreib eine Gegenmelodie im Trance-Stil“, „Mach mir einen Snare-Roll für Trance“, „Schreib Hi-Hats für Trap“, dazu Arps und Percussion.
+• „pizzicato“, „tremolo“, „staccato“ und „legato“ gehen im Satz mit.
+Akkordfolgen
+• Mit Namen: „Schreib einen Neapolitaner in D-Moll“, „Schreib einen Trugschluss in G-Dur“, „Schreib einen Blues mit Quick Change in A“, „Gospel-Turnaround in F“.
+• Eigene: „Schreib eine Akkordfolge mit Dm7 G7 Cmaj7 A7“ oder in Stufen „ii7 V7 Imaj7 in Eb-Dur“. Ohne Tonart erkennt GroovePilot sie aus den Akkorden.
+• „mit Durchgangsakkorden“ oder „reharmonisiert“ fügt Dominanten und verminderte Akkorde ein.
+Voicings
+• „Schreib Dm7 G7 Cmaj7 in Drop 2“, „Schreib Neo-Soul-Akkorde in Eb-Moll mit Rootless Voicings“, „Schreib Akkorde in C-Dur in weiter Lage“, „Schreib Quartakkorde in D-Moll“.
+• Möglich sind Drop 2, Drop 3, Drop 2 & 4, Rootless eng und weit, Shell, Leittöne, So What, Quarten, Upper Structures, Dreiklang über Grundton, Blockakkorde, weite, offene und enge Lage.
+• „mit schönen Voicings“ überlässt GroovePilot die Wahl. Jazz, Neo Soul, Lo-Fi und verwandte Stile bekommen von selbst Rootless Voicings. Upper Structures gibt es nur über Dominanten.
+• 114 Akkordarten, etwa G13b9, Cmaj7#11 oder D7alt.
+• „Schreib ein Trance-Arp in A-Moll von außen nach innen“, auch aufwärts, abwärts, auf und ab. „Schreib einen euklidischen Rhythmus 5 in 8“.
+Weiter
+• „Andere Version“ schreibt eine Variante. „Schreib dazu einen Bass“ passt eine Stimme an.
+• „ab Takt 33“, „in Szene 2“, „mit 16 Takten“ oder „als MIDI-Datei“. Dateien liegen unter Musik/GroovePilot.
+• „mit meinen Kontakt-Instrumenten“ sucht passende Kontakt-Presets, die Live im Browser zeigt. Im echten Set noch nicht erprobt.
+Fragen
+• „Welche Stile kennst du?“, „Welche Akkordfolgen kennst du?“, „Welche Skalen kennst du?“, „Welche Töne hat G Mixolydisch?“, „Welchen Tonumfang hat die Bratsche?“
+• „Zeig mir Voicings für Dm7“, „Welcher Akkord ist C E G B?“, „Welche Skalen passen zu E7 in C-Dur?“, „Was kann ich statt G7 spielen?“, „Welche Spannungstöne hat G7?“, „Welche Akkorde kann ich in C-Dur ausleihen?“
+Grenzen
+• Das Ergebnis ist ein Entwurf nach Regeln, kein gelerntes Vorbild. Artikulationen wie Pizzicato ändern Notenlängen, die passende Spielweise wählst du im Instrument.
+• Ohne passenden Klang in Lives Browser bleibt die Spur ohne Instrument, GroovePilot sagt es dann. Tempo und Taktart des Sets bleiben, wie sie sind.

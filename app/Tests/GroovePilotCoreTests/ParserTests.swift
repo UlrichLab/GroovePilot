@@ -37,8 +37,8 @@ final class ParserTests: XCTestCase {
         check("Setz einen Marker", ["op": "set_marker"])
     }
     func testEverythingElseGoesToTheLanguageModel() {
-        for s in ["Mach alles außer Kick stumm", "Pad 1 stumm", "Setz einen Compressor auf den Bass", "Kick und Gitarre stumm",
-                  "Mach die Snare etwas lauter", "Bass 2 dB leiser und Kick stumm", "Bass -2 dB leiser", "Setz einen Marker Refrain bei Takt 33", "Lösch den Clip auf dem Bass", "Clip stumm", "Benenne den Clip auf dem Bass in Hook um"] { check(s, nil) }
+        for s in ["Mach alles außer Kick stumm", "Pad 1 stumm", "Kick und Gitarre stumm",
+                  "Bass 2 dB leiser und Kick stumm", "Bass -2 dB leiser", "Lösch den Clip auf dem Bass", "Clip stumm", "Benenne den Clip auf dem Bass in Hook um"] { check(s, nil) }
     }
     func testRecordingNeedsClearWords() {
         for t in ["Starte die Aufnahme", "Aufnahme", "Nimm jetzt auf", "Nimm ab Takt 9 auf", "Ich will jetzt aufnehmen", "Mach die Vocals scharf und starte die Aufnahme"] {
@@ -80,7 +80,7 @@ final class KnowledgeTests: XCTestCase {
         for (t, w) in ["Mute the bass and the drums": "mute 0,1", "Unmute the bass": "unmute 0", "Turn the bass down two decibels": "volume 0 -2.0", "Turn up the drums by 3 dB": "volume 1 3.0",
                        "Can you make the bass 1.5 dB quieter?": "volume 0 -1.5", "Set the tempo to 124": "tempo 124.0", "Turn the metronome off": "metronome false", "Solo the drums": "solo 1", "Pan the bass 20 percent left": "pan 0 -20.0",
                        "Loop bars 5 to 8": "loop", "Go to bar nine": "goto", "Turn the loop off": "loop false", "Go to the next marker": "next_marker", "Undo that": "undo", "Set the time signature to 3/4": "signature", "All solos off": "unsolo",
-                       "Make the vocals warmer": "-", "Turn the bass down": "-"] { XCTAssertEqual(op(t), w, t) }
+                       "Make the vocals warmer": "-", "Turn the bass down": "volume 0 -2.0"] { XCTAssertEqual(op(t), w, t) }
     }
 
     func testEqualizerMoves() {

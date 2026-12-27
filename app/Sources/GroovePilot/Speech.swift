@@ -16,74 +16,91 @@ final class Listener {
     }
 
     private var engine: AVAudioEngine?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var text = "", before = "", segment = ""
-    private var finish: ((String) -> Void)?
-
+    private var requests = [SFSpeechAudioBufferRecognitionRequest]()
+    private var tasks = [SFSpeechRecognitionTask]()
+    private var texts = [Transcript]()
+    private var ended = Set<Int>()
+    private var final = Set<Int>()
+    private var finish: (([String], Bool) -> Void)?
     static func authorize() async throws {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw Failure.mic }
         let s = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
         guard s == .authorized else { throw Failure.speech }
     }
 
-    func start(language: String, hints: [String], partial: @escaping (String) -> Void) throws {
+    func start(language: String, dual: Bool, hints: [String], partial: @escaping (String) -> Void) throws {
         cancel()
-        guard let rec = SFSpeechRecognizer(locale: Locale(identifier: language)), rec.supportsOnDeviceRecognition else { throw Failure.unavailable }
-        let req = SFSpeechAudioBufferRecognitionRequest()
-        req.requiresOnDeviceRecognition = true
-        req.shouldReportPartialResults = true
-        req.contextualStrings = Array(hints.prefix(100))
+        let languages = dual ? [language, language.hasPrefix("de") ? "en-US" : "de-DE"] : [language]
+        let recognizers = try languages.map { code -> SFSpeechRecognizer in
+            guard let rec = SFSpeechRecognizer(locale: Locale(identifier:code)), rec.supportsOnDeviceRecognition,
+                  rec.isAvailable else { throw Failure.unavailable }
+            return rec
+        }
+        let vocabulary = ["GroovePilot","Ableton Live","Computer","MIDI","Audio Track","Spur","Clip","Kick","Snare","Hi-Hat","Bass","Vocals","Mute","Solo","Compressor","EQ Eight","Reverb","Delay","Send","Utility","Sidechain","Warp","Loop","PlugShelf","Velocity","Humanize","dB"]
+        let inputs = recognizers.map { _ -> SFSpeechAudioBufferRecognitionRequest in
+            let req = SFSpeechAudioBufferRecognitionRequest()
+            req.requiresOnDeviceRecognition = true
+            req.shouldReportPartialResults = true
+            req.contextualStrings = Array((vocabulary + hints).prefix(100))
+            return req
+        }
         let eng = AVAudioEngine(), fmt = eng.inputNode.outputFormat(forBus: 0)
         guard fmt.sampleRate > 0, fmt.channelCount > 0 else { throw Failure.unavailable }
-        eng.inputNode.installTap(onBus: 0, bufferSize: 1024, format: fmt) { b, _ in req.append(b) }
+        eng.inputNode.installTap(onBus: 0, bufferSize: 1024, format: fmt) { b, _ in
+            for input in inputs { input.append(b) }
+        }
         eng.prepare()
-        try eng.start()
-        (text, before, segment) = ("", "", "")
+        do { try eng.start() } catch { eng.inputNode.removeTap(onBus:0); throw error }
         engine = eng
-        request = req
-        task = rec.recognitionTask(with: req) { [weak self] r, e in
-            DispatchQueue.main.async {
-                guard let self, self.request === req else { return }
-                if let r {
-                    let new = r.bestTranscription.formattedString
-                    // After a pause the recognizer may start over; keep what was said before.
-                    if new.count < self.segment.count / 2, new.prefix(3) != self.segment.prefix(3) { self.before += self.segment + " " }
-                    if !new.isEmpty { self.segment = new }
-                    self.text = self.before + self.segment
-                    partial(self.text)
+        requests = inputs
+        texts = Array(repeating:Transcript(),count:inputs.count)
+        for (i,rec) in recognizers.enumerated() {
+            let req = inputs[i]
+            tasks.append(rec.recognitionTask(with:req) { [weak self] result, error in
+                DispatchQueue.main.async {
+                    guard let self, self.requests.indices.contains(i), self.requests[i] === req else { return }
+                    if let t = result?.bestTranscription.formattedString, !t.isEmpty {
+                        self.texts[i].hear(t)
+                        partial(self.texts.map(\.text).filter { !$0.isEmpty }.joined(separator:" / "))
+                    }
+                    if result?.isFinal == true { self.final.insert(i) }
+                    if error != nil || result?.isFinal == true {
+                        self.ended.insert(i)
+                        if self.finish != nil && self.ended.count == inputs.count { self.complete() }
+                    }
                 }
-                if e != nil || r?.isFinal == true { self.complete() }
-            }
+            })
         }
     }
 
-    func stop(_ done: @escaping (String) -> Void) {
-        guard let req = request else { return done("") }
+    func stop(_ done: @escaping ([String], Bool) -> Void) {
+        guard let req = requests.first else { return done([],false) }
         finish = done
         closeMic()
-        req.endAudio()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            if let self, self.request === req { self.complete() }
+        for input in requests { input.endAudio() }
+        if ended.count == requests.count { complete(); return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+1.5) { [weak self] in
+            if let self, self.requests.first === req { self.complete() }
         }
     }
 
-    func cancel() { finish = nil; closeMic(); complete() }
-
+    func cancel() { finish = nil; complete() }
     private func closeMic() {
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
     }
-
     private func complete() {
-        guard finish != nil || engine == nil || request == nil else { return }  // keep listening until released
         closeMic()
-        task?.cancel()
-        task = nil
-        request = nil
-        let f = finish
+        let f = finish, values = texts.map(\.text)
+        let reliable = final.count == requests.count && !values.contains("")
         finish = nil
-        f?(text)
+        requests.removeAll()
+        tasks.forEach { $0.cancel() }
+        tasks.removeAll()
+        ended.removeAll()
+        final.removeAll()
+        texts.removeAll()
+        f?(values, reliable)
     }
 }

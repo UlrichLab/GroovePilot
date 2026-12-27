@@ -4,7 +4,7 @@ import JavaScriptCore
 /// PlugShelf's chains and what it knows about frequencies. PlugShelf keeps both in the code of its page, so that code is taken from the running app
 /// and used without a window: the same search, the same choice of the user's plug-ins, the same racks. Nothing is stored or changed in PlugShelf.
 final class Shelf {
-    struct Chain { var key: String, name: String, aim: String, use: String, plugins: String, missing: Int, instrument: Bool, returns: Bool }
+    struct Chain { var key: String, name: String, aim: String, use: String, plugins: String, missing: Int, instrument: Bool, returns: Bool, purpose: String = "", source: String = "" }
     static let shared = Shelf()
 
     private var js: JSContext?, version = "", taken = "", fault: String?
@@ -50,7 +50,7 @@ final class Shelf {
       },
       row(r) {
         const all = [r.t.rubric, ...(r.t.also || [])].filter(x => x !== 'all').map(rubricName);
-        return { key: r.key, name: r.t.name, aim: chainAim(r.t), use: [...new Set([useName(chainUse(r.t)), ...all])].join(', '), plugins: r.ch.slots.map(slotPlugin).join(' > '),
+        return { purpose: chainUse(r.t), source: r.src, key: r.key, name: r.t.name, aim: chainAim(r.t), use: [...new Set([useName(chainUse(r.t)), ...all])].join(', '), plugins: r.ch.slots.map(slotPlugin).join(' > '),
           missing: r.state.filter(x => x === 'none').length, instrument: r.ch.slots.some(s => s.role === 'inst'), returns: r.t.rubric === 'returns' };
       },
       norm: x => String(x).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, ''),
@@ -58,10 +58,11 @@ final class Shelf {
         const n = this.norm(q), rows = chainIndex(), same = rows.filter(r => r.key === q || this.norm(r.t.name) === n), l = [...same, ...findChains(q, max).filter(x => x.why.some(w => !/^\\d+$/.test(w))).map(x => x.r).filter(r => !same.includes(r))];
         return JSON.stringify(l.slice(0, max).map(r => this.row(r)));
       },
+      catalog() { return JSON.stringify(chainIndex().map(r => this.row(r))); },
       exact(q) { const n = this.norm(q); return chainIndex().some(r => r.key === q || this.norm(r.t.name) === n); },
       // what is known about the instruments named in a text, and where a sound gets its character
-      inst: [['mvox', /(?<!fe)male|männlich|(?<!back|backing )vocal|voice|vox|gesang|stimme|rap/i], ['fvox', /female|weiblich|sängerin/i], ['bvox', /backing|chor\\b|choir|adlib|harmon/i], ['808', /808|\\bsub\\b/i], ['kick', /kick|bass ?drum/i], ['snare', /snare/i], ['clap', /clap/i],
-        ['toms', /\\btoms?\\b/i], ['hats', /hi-?hat|\\bhats?\\b/i], ['cym', /cymbal|becken|crash|\\bride\\b|overhead/i], ['perc', /perc|perkuss|shaker|conga|bongo/i], ['synb', /synth ?bass|bass ?synth|acid|reese/i], ['bassg', /bass(?! ?drum)/i],
+      inst: [['mvox', /(?<!fe)male|männlich|(?<!back|backing )vocal|voice|vox|gesang|stimme|rap/i], ['fvox', /female|weiblich|sängerin/i], ['bvox', /backing|chor\\b|choir|adlib|harmon/i], ['808', /808(?!.*(?:ride|hats?|snare|clap|crash|tom|rim))|\\bsub\\b/i], ['kick', /kick|bass ?drum/i], ['snare', /snare/i], ['clap', /clap/i],
+        ['toms', /\\btoms?\\b/i], ['hats', /hi-?hat|\\bhats?\\b/i], ['cym', /cymbal|becken|crash|ride|\\bride\\b|overhead/i], ['perc', /perc|perkuss|shaker|conga|bongo/i], ['synb', /synth ?bass|bass ?synth|acid|reese/i], ['bassg', /bass(?! ?drum)/i],
         ['agtr', /a[ck]oustic g|akustik ?-?g|westerngit/i], ['egtr', /guitar|gitarre|\\bgit\\b|\\bgtr/i], ['piano', /piano|klavier|rhodes|\\bkeys\\b/i], ['organ', /organ|orgel/i], ['lead', /\\blead\\b(?! ?(vo|ge))|pluck|\\barp|synth/i], ['pads', /\\bpads?\\b|fläche|chord|akkord|stab/i],
         ['space', /ambien|atmo/i], ['vln', /violin|geige|strings|streicher/i], ['vla', /viola|cello/i], ['dbass', /kontrabass|double bass/i], ['wood', /flute|flöte|klarinette|clarinet|oboe|sax/i], ['brass', /brass|bläser|trumpet|trompete|horn|posaune/i], ['timp', /timpani|pauke/i], ['harp', /\\bharp|harfe/i]],
       insts(t) { return this.inst.filter(([, re]) => re.test(t)).map(x => x[0]); },
@@ -71,12 +72,18 @@ final class Shelf {
           + this.insts(t).slice(0, 4).map(id => { const i = anInst(id); return `${i.name}: ` + i.keys.map(k => `${k[0]}-${k[1]} ${kind[k[2]] || k[2]}: ${k[3]}`).join('; '); }).join('\\n');
       },
       // the findings of PlugShelf's Song Analysis for a measurement; what: 'mix' or an instrument
-      judge(d, what) {
+      judge(d, what, structured) {
         const known = what === 'mix' || anInst(what);
         if (!known) return '';
         const st = settings().songStyle; SONG.genre = AN_GENRES.some(g => g[0] === st) ? st : 'all'; SONG.ref = null; SONG.what = what;
         SONG.d = { ...d, run: Date.now(), what, who: 'own', label: '', kind: 'live', done: true };
         const l = SONG.found = songFindings(SONG.d), used = new Set();
+        if (structured) return JSON.stringify(l.slice(0,6).map(f => ({
+          kind:f.kind, title:f.title, zone:f.zone?.id || '', up:!!f.up, hz:f.hz || 0, db:f.v || 0,
+          reference:f.hz ? songTarget(what)(f.hz) : 0,
+          related:chainIndex().filter(r=>f.words && f.words.test([r.t.name,r.t.desc,...r.t.slots.map(s=>s.label)].join(' '))).map(r=>r.key),
+          keys:songChains(f,what,used).map(r=>r.key)
+        })));
         if (!l.length) return 'PlugShelf finds nothing that stands out.';
         return l.slice(0, 6).map(f => { const c = songChains(f, what, used).map(r => r.t.name), p = songPlugins(f).slice(0, 3).map(x => x.name);
           return `- ${f.title}. ${f.why} What helps: ${f.move}${f.tip ? ' ' + f.tip : ''}${f.parts?.length ? ' Usual causes: ' + f.parts.map(i => i.name).join(', ') + '.' : ''}${p.length ? ' Plug-ins the user has: ' + p.join(', ') + '.' : ''}${c.length ? ' Fitting chains: ' + c.join(', ') + '.' : ''}`; }).join('\\n');
@@ -145,9 +152,30 @@ final class Shelf {
     func find(_ q: String, max: Int = 8) throws -> [Chain] {
         lock.lock(); defer { lock.unlock() }
         let t = try call(try ready(), "find", [q, max]).toString() ?? "[]"
+        return decodeRows(t)
+    }
+
+    func catalog() throws -> [Chain] {
+        lock.lock(); defer { lock.unlock() }
+        return decodeRows(try call(try ready(), "catalog", []).toString() ?? "[]")
+    }
+
+    func findings(_ result: JSON, name: String?) throws -> [JSON] {
+        lock.lock(); defer { lock.unlock() }
+        let c = try ready()
+        var what = "mix"
+        if let name {
+            guard let inst = try call(c,"insts",[name]).toArray()?.first as? String else { return [] }
+            what = inst
+        }
+        let s = try call(c,"judge",[result,what,true]).toString() ?? "[]"
+        return try JSONSerialization.jsonObject(with: Data(s.utf8)) as? [JSON] ?? []
+    }
+
+    private func decodeRows(_ t: String) -> [Chain] {
         return ((try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [JSON] ?? []).map {
             Chain(key: $0["key"] as? String ?? "", name: $0["name"] as? String ?? "", aim: $0["aim"] as? String ?? "", use: $0["use"] as? String ?? "", plugins: $0["plugins"] as? String ?? "",
-                  missing: $0["missing"] as? Int ?? 0, instrument: $0["instrument"] as? Bool ?? false, returns: $0["returns"] as? Bool ?? false)
+                  missing: $0["missing"] as? Int ?? 0, instrument: $0["instrument"] as? Bool ?? false, returns: $0["returns"] as? Bool ?? false, purpose: $0["purpose"] as? String ?? "", source: $0["source"] as? String ?? "")
         }
     }
 
